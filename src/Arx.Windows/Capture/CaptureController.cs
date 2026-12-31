@@ -144,7 +144,8 @@ public sealed class CaptureController : IReplaySource, IDisposable
     {
         bool video = before.Codec != after.Codec || before.Quality != after.Quality || before.Encoder != after.Encoder ||
                      before.Fps != after.Fps || before.MaxHeight != after.MaxHeight || before.Target != after.Target ||
-                     before.CaptureCursor != after.CaptureCursor || before.BufferMode != after.BufferMode;
+                     before.CaptureCursor != after.CaptureCursor || before.BufferMode != after.BufferMode ||
+                     before.GameAudio != after.GameAudio || before.MicrophoneAudio != after.MicrophoneAudio || before.ChatAudio != after.ChatAudio;
         lock (_gate)
         {
             if (video)
@@ -153,6 +154,10 @@ public sealed class CaptureController : IReplaySource, IDisposable
                 _monitorOnly.Clear();
                 _restartReason = "réglages modifiés";
                 _restart = true;
+            }
+            else
+            {
+                _session?.UpdateAudio(after);
             }
             if (_buffer is not null) _buffer.Duration = TimeSpan.FromSeconds(after.BufferSeconds);
         }

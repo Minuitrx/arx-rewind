@@ -24,6 +24,8 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
     private string _path = "";
     private long _firstPts;
     private long _lastPts;
+    private bool _closing;
+    private long _closeBy;
 
     public PacketWriter(PacketRing ring, ReplayBuffer buffer)
     {
@@ -72,7 +74,8 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
                     stop = _stopRequested;
                     _stopRequested = false;
                 }
-                if (stop) Finish(null);
+                if (stop && _file is not null) BeginClosing();
+                if (_closing && (Environment.TickCount64 > _closeBy || !HasAudio)) Finish(null);
             }
         }
         catch (Exception e)
@@ -86,6 +89,15 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
         }
     }
 
+    private bool HasAudio => _epoch!.Streams.Length > 1;
+
+    /// <summary>L'image s'arrête maintenant. Le son du même instant est encore en route.</summary>
+    private void BeginClosing()
+    {
+        _closing = true;
+        _closeBy = Environment.TickCount64 + 1000;
+    }
+
     public void OnPacket(in PacketHeader header, ReadOnlySpan<byte> payload)
     {
         _buffer.OnPacket(header, payload);
@@ -94,8 +106,10 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
 
     private void Record(in PacketHeader header, ReadOnlySpan<byte> payload)
     {
+        bool video = header.Stream == 0;
         if (_file is null)
         {
+            if (!video) return;
             string? path;
             EpochInfo? epoch;
             lock (_gate)
@@ -110,6 +124,7 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 _path = path;
                 _firstPts = _lastPts = header.Pts;
+                _closing = false;
                 _file = new Mp4File(epoch, epoch.OriginUtc.AddTicks(MediaTime.ToTicks(header.Pts)), path, Mp4Mode.Live);
                 Log.Info("enregistrement", $"Début : {path}");
             }
@@ -121,10 +136,16 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
             }
         }
 
+        if (video ? _closing : header.Pts < _firstPts) return;
+        if (_closing && header.Pts >= _lastPts)
+        {
+            Finish(null);
+            return;
+        }
         try
         {
             _file.Write(header with { Pts = header.Pts - _firstPts, Dts = header.Dts - _firstPts }, payload);
-            _lastPts = header.Pts + header.Duration;
+            if (video) _lastPts = header.Pts + header.Duration;
         }
         catch (Exception e)
         {
@@ -137,6 +158,7 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
     {
         var file = _file;
         _file = null;
+        _closing = false;
         if (file is null) return;
         try
         {

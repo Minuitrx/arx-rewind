@@ -11,8 +11,19 @@ public sealed record StreamInfo
     public int Width { get; init; }
     public int Height { get; init; }
     public int Fps { get; init; }
+    public int SampleRate { get; init; }
+    public int Channels { get; init; }
+
+    /// <summary>Contenu d'une piste audio. Nul pour la vidéo.</summary>
+    public AudioRole? Role { get; init; }
     public byte[] ExtraData { get; init; } = [];
 }
+
+/// <summary>
+/// Pistes d'un clip. Le mixage vient en premier : c'est la seule piste que lisent Discord, les
+/// navigateurs et la plupart des lecteurs.
+/// </summary>
+public enum AudioRole { Mix, Game, Microphone, Chat }
 
 /// <summary>
 /// Une époque est une suite continue de paquets aux paramètres identiques. Tout redémarrage de

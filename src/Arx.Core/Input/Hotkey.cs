@@ -21,6 +21,9 @@ public readonly record struct Hotkey(Modifiers Modifiers, int Key)
 
     public bool IsValid => Key is > 0 and < 256 && !IsModifierKey(Key);
 
+    /// <summary>Bouton de souris : utilisable pour parler, pas comme raccourci global.</summary>
+    public bool IsMouse => Key is 0x04 or 0x05 or 0x06;
+
     public static bool IsModifierKey(int key) => key is 0x10 or 0x11 or 0x12 or 0x5B or 0x5C or (>= 0xA0 and <= 0xA5);
 
     public static Modifiers ModifierOf(int key) => key switch
@@ -82,6 +85,7 @@ public readonly record struct Hotkey(Modifiers Modifiers, int Key)
         names["PageUp"] = 0x21; names["PageDown"] = 0x22; names["Pause"] = 0x13; names["ScrollLock"] = 0x91;
         names["PrintScreen"] = 0x2C; names["Space"] = 0x20; names["Tab"] = 0x09; names["Backspace"] = 0x08;
         names["Left"] = 0x25; names["Up"] = 0x26; names["Right"] = 0x27; names["Down"] = 0x28;
+        names["Mouse3"] = 0x04; names["Mouse4"] = 0x05; names["Mouse5"] = 0x06;
         names["Num*"] = 0x6A; names["NumPlus"] = 0x6B; names["Num-"] = 0x6D; names["Num."] = 0x6E; names["Num/"] = 0x6F;
         return names;
     }

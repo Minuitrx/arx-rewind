@@ -31,6 +31,7 @@ internal sealed class AgentMenu(AgentApp app)
             .Separator()
             .Submenu(_text.MenuDuration, DurationMenu)
             .Submenu(_text.MenuVideo, VideoMenu)
+            .Submenu(_text.MenuAudio, AudioMenu)
             .Submenu(_text.MenuGames, m => GamesMenu(m, status))
             .Submenu(_text.MenuShortcuts, ShortcutsMenu)
             .Submenu(_text.MenuFeedback, FeedbackMenu)
@@ -98,6 +99,13 @@ internal sealed class AgentMenu(AgentApp app)
         });
         menu.Item(_text.CaptureCursor, () => Change(s => s with { CaptureCursor = !s.CaptureCursor }), _settings.CaptureCursor);
     }
+
+    private void AudioMenu(PopupMenu menu) => menu
+        .Item(_text.AudioGame, () => Change(s => s with { GameAudio = !s.GameAudio }), _settings.GameAudio)
+        .Item(_text.AudioMicrophone, () => Change(s => s with { MicrophoneAudio = !s.MicrophoneAudio }), _settings.MicrophoneAudio)
+        .Item(_text.AudioChat, () => Change(s => s with { ChatAudio = !s.ChatAudio }), _settings.ChatAudio)
+        .Separator()
+        .Item(_text.AudioNoise, () => Change(s => s with { NoiseReduction = !s.NoiseReduction }), _settings.NoiseReduction, _settings.MicrophoneAudio);
 
     private void GamesMenu(PopupMenu menu, CaptureStatus status)
     {

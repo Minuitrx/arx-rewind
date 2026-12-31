@@ -5,6 +5,7 @@ using Arx.Core.Config;
 using Arx.Core.Replay;
 using Arx.Core.Util;
 using Arx.Media;
+using Arx.Windows.Audio;
 using Arx.Windows.Graphics;
 using TerraFX.Interop.Windows;
 
@@ -63,6 +64,9 @@ public sealed unsafe class CaptureSession : IDisposable
     private volatile bool _keyframeWanted;
     private volatile PacketWriter? _writer;
     private string? _recordingPath;
+    private readonly Lock _ringGate = new();
+    private volatile AudioSession? _audio;
+    private volatile Settings _audioSettings;
     private PacketRing? _ring;
     private VideoEncoder? _encoder;
     private EpochInfo? _epoch;
@@ -73,7 +77,7 @@ public sealed unsafe class CaptureSession : IDisposable
     public CaptureSession(CaptureTargetInfo target, Settings settings, ReplayBuffer buffer, IReadOnlySet<string> excludedEncoders)
     {
         _target = target;
-        _settings = settings;
+        _settings = _audioSettings = settings;
         _buffer = buffer;
         _excludedEncoders = excludedEncoders;
         _thread = new Thread(Run) { Name = "ARX capture", IsBackground = true, Priority = ThreadPriority.AboveNormal };
@@ -109,6 +113,13 @@ public sealed unsafe class CaptureSession : IDisposable
         }
         _keyframeWanted = true;
         Hurry();
+    }
+
+    /// <summary>Réglages du micro, appliqués sans redémarrer la capture.</summary>
+    public void UpdateAudio(Settings settings)
+    {
+        _audioSettings = settings;
+        _audio?.Update(settings);
     }
 
     public void StopRecording()
@@ -212,8 +223,27 @@ public sealed unsafe class CaptureSession : IDisposable
         }
     }
 
+    private void StartAudio()
+    {
+        try
+        {
+            _audio = new AudioSession(_target.ProcessId, _origin, _audioSettings, OnAudio);
+        }
+        catch (FFmpegException e)
+        {
+            Log.Error("son", "Encodeur de son indisponible : les clips seront muets", e);
+        }
+    }
+
+    private void OnAudio(in PacketHeader header, ReadOnlySpan<byte> payload)
+    {
+        lock (_ringGate)
+            if (!_ring!.TryWrite(header, payload, TimeSpan.Zero)) _stats.LostPackets++;
+    }
+
     private void Close()
     {
+        _audio?.Dispose();
         if (_encoder is not null)
         {
             try { _encoder.Flush(); }
@@ -300,6 +330,7 @@ public sealed unsafe class CaptureSession : IDisposable
         try
         {
             _origin = Clock.Now;
+            StartAudio();
             var pacer = new FramePacer(_origin, _settings.Fps);
             long lastNew = _origin, lastEncoded = long.MinValue / 2, lastKey = long.MinValue / 2, nextStats = _origin + StatsInterval;
             bool fresh = true;
@@ -436,9 +467,11 @@ public sealed unsafe class CaptureSession : IDisposable
                         Kind = StreamKind.Video, Codec = _encoder.CodecName, Width = VideoSize.Width, Height = VideoSize.Height,
                         Fps = _settings.Fps, ExtraData = extra,
                     },
+                    .. _audio?.Streams ?? [],
                 ],
             };
             _writer!.Begin(_epoch);
+            _audio?.Open();
         }
 
         // Après une perte, tout est inutilisable jusqu'à la prochaine image clé.
@@ -448,7 +481,9 @@ public sealed unsafe class CaptureSession : IDisposable
             return;
         }
         var sent = _gap ? header with { Flags = header.Flags | PacketFlags.AfterGap } : header;
-        if (_ring!.TryWrite(sent, payload, TimeSpan.FromMilliseconds(5)))
+        bool written;
+        lock (_ringGate) written = _ring!.TryWrite(sent, payload, TimeSpan.FromMilliseconds(5));
+        if (written)
         {
             _gap = false;
             return;

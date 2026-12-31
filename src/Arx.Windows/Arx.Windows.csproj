@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Arx.Windows.Tests" />
+    <InternalsVisibleTo Include="ArxFauxJeu" />
     <ProjectReference Include="../Arx.Core/Arx.Core.csproj" />
     <ProjectReference Include="../Arx.Media/Arx.Media.csproj" />
     <PackageReference Include="TerraFX.Interop.Windows" />

@@ -36,14 +36,18 @@ public sealed unsafe class Mp4File : IDisposable
 {
     private const int WriteFlag = 2;
     private const int FlushPackets = 0x200;
+    private const int DefaultTrack = 1;
+    private bool _hasAudio;
     private AVFormatContext* _context;
     private AVPacket* _packet;
     private readonly AVRational[] _timeBases;
+    private readonly bool[] _isAudio;
     private bool _headerWritten;
 
     public Mp4File(EpochInfo epoch, DateTime startUtc, string path, Mp4Mode mode)
     {
         _timeBases = new AVRational[epoch.Streams.Length];
+        _isAudio = [.. epoch.Streams.Select(s => s.Kind == StreamKind.Audio)];
         try
         {
             Open(epoch, startUtc, path, mode);
@@ -89,6 +93,11 @@ public sealed unsafe class Mp4File : IDisposable
     {
         var stream = FF.avformat_new_stream(_context, null);
         if (stream == null) throw new OutOfMemoryException();
+        if (info.Kind == StreamKind.Audio)
+        {
+            AddAudio(stream, info);
+            return;
+        }
         stream->time_base = new AVRational { num = 1, den = MediaTime.Rate };
         stream->avg_frame_rate = new AVRational { num = info.Fps, den = 1 };
 
@@ -112,11 +121,36 @@ public sealed unsafe class Mp4File : IDisposable
         parameters->color_trc = AVColorTransferCharacteristic.AVCOL_TRC_BT709;
         parameters->chroma_location = AVChromaLocation.AVCHROMA_LOC_LEFT;
 
+        SetExtraData(parameters, info.ExtraData);
+        if (_context->nb_streams == 1) stream->disposition |= DefaultTrack;
+    }
+
+    private void AddAudio(AVStream* stream, StreamInfo info)
+    {
+        stream->time_base = new AVRational { num = 1, den = info.SampleRate };
+        var parameters = stream->codecpar;
+        parameters->codec_type = AVMediaType.AVMEDIA_TYPE_AUDIO;
+        parameters->codec_id = info.Codec == "aac" ? AVCodecID.AV_CODEC_ID_AAC : throw new NotSupportedException($"Codec inconnu : {info.Codec}");
+        parameters->sample_rate = info.SampleRate;
+        parameters->frame_size = 1024;
+        parameters->format = (int)AVSampleFormat.AV_SAMPLE_FMT_FLTP;
+        FF.av_channel_layout_default(&parameters->ch_layout, info.Channels);
+        SetExtraData(parameters, info.ExtraData);
+
+        // Une seule piste active : un lecteur ordinaire joue le mixage, sans empiler les autres.
+        if (!_hasAudio) stream->disposition |= DefaultTrack;
+        _hasAudio = true;
+        FF.av_dict_set(&stream->metadata, "handler_name", "arx-" + (info.Role ?? AudioRole.Mix).ToString().ToLowerInvariant(), 0);
+        FF.av_dict_set(&stream->metadata, "title", (info.Role ?? AudioRole.Mix).ToString(), 0);
+    }
+
+    private static void SetExtraData(AVCodecParameters* parameters, byte[] data)
+    {
         const int padding = 64;
-        parameters->extradata = (byte*)FF.av_mallocz((nuint)(info.ExtraData.Length + padding));
+        parameters->extradata = (byte*)FF.av_mallocz((nuint)(data.Length + padding));
         if (parameters->extradata == null) throw new OutOfMemoryException();
-        info.ExtraData.CopyTo(new Span<byte>(parameters->extradata, info.ExtraData.Length));
-        parameters->extradata_size = info.ExtraData.Length;
+        data.CopyTo(new Span<byte>(parameters->extradata, data.Length));
+        parameters->extradata_size = data.Length;
     }
 
     private void SetMetadata(string key, string value) => FF.av_dict_set(&_context->metadata, key, value, 0);
@@ -132,8 +166,9 @@ public sealed unsafe class Mp4File : IDisposable
             _packet->pts = Rescale(header.Pts, target);
             _packet->dts = Rescale(header.Dts, target);
             _packet->duration = Rescale(header.Duration, target);
-            _packet->flags = header.IsKey ? FF.PacketKey : 0;
-            FFmpegException.Check(FF.av_write_frame(_context, _packet), "Écriture d'une image dans le MP4");
+            _packet->flags = header.IsKey || _isAudio[header.Stream] ? FF.PacketKey : 0;
+            // Le son arrive un peu après l'image : FFmpeg remet les deux dans l'ordre du temps.
+            FFmpegException.Check(FF.av_interleaved_write_frame(_context, _packet), "Écriture d'une image dans le MP4");
             Bytes += payload.Length;
         }
         finally

@@ -78,7 +78,9 @@ public abstract class Segment
 
     private void Track(in PacketHeader header, long offset)
     {
-        if (header.IsKey && Epoch.Streams[header.Stream].Kind == StreamKind.Video)
+        // Le son arrive avec un léger retard : seule la vidéo définit les bornes d'un segment.
+        if (Epoch.Streams[header.Stream].Kind != StreamKind.Video) return;
+        if (header.IsKey)
             _keyframes.Add(new KeyframeMark(header.Pts, offset));
         StartPts = Math.Min(StartPts, header.Pts);
         EndPts = Math.Max(EndPts, header.Pts + header.Duration);

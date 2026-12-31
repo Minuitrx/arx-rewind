@@ -8,6 +8,15 @@ using Win32 = TerraFX.Interop.Windows.Windows;
 // le test sait à la milliseconde près ce qui a été enregistré.
 Win32.SetProcessDpiAwarenessContext((DPI_AWARENESS_CONTEXT)(-4));
 Win32.timeBeginPeriod(1);
+
+// « --son » : bip à chaque seconde entière de l'horloge. « --discord » : son seul, décalé d'une demi-seconde.
+bool chat = args.Contains("--discord");
+using var tone = args.Contains("--son") ? new TonePlayer(1000, 0) : chat ? new TonePlayer(2500, 0.5) : null;
+if (chat)
+{
+    Thread.Sleep(Timeout.Infinite);
+    return;
+}
 using var window = new GameWindow();
 MessageWindow.RunLoop();
 

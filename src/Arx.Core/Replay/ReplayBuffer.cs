@@ -38,6 +38,9 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
     /// <summary>Marge gardée en plus : un appui traité avec retard trouve encore son début.</summary>
     private static readonly long EvictionMargin = Clock.Seconds(2);
 
+    /// <summary>Retard maximal du son sur l'image. Il se trouve alors dans le segment suivant.</summary>
+    private static readonly long AudioDelay = Clock.Seconds(1);
+
     private readonly object _gate = new();
     private readonly LinkedList<Segment> _segments = [];
     private readonly List<Hold> _holds = [];
@@ -48,6 +51,7 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
     private Segment? _current;
     private long _durationTicks;
     private long _latestTicks = long.MinValue;
+    private long[] _streamEnds = [];
     private bool _usingFallback;
     private bool _waitingForKey;
     private bool _disposed;
@@ -100,6 +104,8 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
             if (_disposed) return;
             SealCurrent();
             _epoch = epoch;
+            _streamEnds = new long[epoch.Streams.Length];
+            Array.Fill(_streamEnds, long.MinValue);
             _waitingForKey = true;
         }
     }
@@ -138,7 +144,9 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
                 else _waitingForKey = true;
             }
 
-            _latestTicks = Math.Max(_latestTicks, _epoch.OriginTicks + MediaTime.ToTicks(header.Pts + header.Duration));
+            long end = _epoch.OriginTicks + MediaTime.ToTicks(header.Pts + header.Duration);
+            _streamEnds[header.Stream] = Math.Max(_streamEnds[header.Stream], end);
+            if (_epoch.Streams[header.Stream].Kind == StreamKind.Video) _latestTicks = Math.Max(_latestTicks, end);
             Evict();
             Monitor.PulseAll(_gate);
         }
@@ -216,7 +224,7 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
     }
 
     /// <summary>
-    /// Attend que l'enregistrement ait dépassé un instant. Renvoie faux si la capture s'arrête
+    /// Attend que l'image et toutes les pistes de son aient dépassé un instant. Renvoie faux si la capture s'arrête
     /// ou si le délai expire avant : ce qui existe reste utilisable.
     /// </summary>
     public bool WaitUntil(long ticks, TimeSpan timeout)
@@ -224,9 +232,9 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
         long deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
         lock (_gate)
         {
-            while (_latestTicks < ticks)
+            while (_epoch is null || _streamEnds.Min() < ticks)
             {
-                if (_epoch is null) return false;
+                if (_epoch is null) return _latestTicks >= ticks;
                 long remaining = deadline - Environment.TickCount64;
                 if (remaining <= 0) return false;
                 Monitor.Wait(_gate, (int)remaining);
@@ -244,7 +252,8 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
             List<Segment>? group = null;
             foreach (var segment in _segments)
             {
-                if (segment.IsEmpty || segment.EndTicks <= fromTicks || segment.StartTicks >= toTicks) continue;
+                if (segment.IsEmpty || segment.EndTicks <= fromTicks) continue;
+                if (segment.StartTicks >= toTicks && !HoldsLateAudio(segment, group, toTicks)) continue;
                 if (!segment.TryAddReference()) continue;
                 if (group is null || group[0].Epoch.Id != segment.Epoch.Id)
                 {
@@ -256,6 +265,10 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
         }
         return new ReplayLease(slices);
     }
+
+    private static bool HoldsLateAudio(Segment segment, List<Segment>? group, long toTicks) =>
+        group is not null && group[0].Epoch.Id == segment.Epoch.Id && segment.Epoch.Streams.Length > 1 &&
+        segment.StartTicks < toTicks + AudioDelay;
 
     /// <summary>Oublie tout. Les sauvegardes en cours gardent leurs segments.</summary>
     public void Clear()

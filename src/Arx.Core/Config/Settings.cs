@@ -45,6 +45,22 @@ public sealed record Settings
     public string RecordingHotkey { get; init; } = "Alt+F9";
     public string ScreenshotHotkey { get; init; } = "Alt+F10";
 
+    // Son
+    public bool GameAudio { get; init; } = true;
+    public bool MicrophoneAudio { get; init; } = true;
+    public bool ChatAudio { get; init; } = true;
+
+    /// <summary>Identifiant Windows du micro. Nul : celui choisi par défaut dans Windows.</summary>
+    public string? MicrophoneDevice { get; init; }
+    public double MicrophoneGainDb { get; init; }
+    public bool NoiseReduction { get; init; }
+
+    /// <summary>Touche à maintenir pour parler. Nul : le micro est toujours ouvert.</summary>
+    public string? PushToTalkKey { get; init; }
+
+    /// <summary>Place maximale des clips, en Go. 0 : pas de limite.</summary>
+    public int StorageLimitGb { get; init; }
+
     public bool Sound { get; init; } = true;
     public bool Overlay { get; init; } = true;
 
@@ -72,14 +88,20 @@ public sealed record Settings
             BufferSeconds = Math.Clamp(BufferSeconds, MinBufferSeconds, MaxBufferSeconds),
             Fps = Fps is 30 or 60 or 120 ? Fps : defaults.Fps,
             MaxHeight = MaxHeight == 0 ? 0 : Math.Clamp(MaxHeight, 480, 4320),
-            ClipHotkey = Hotkey.TryParse(ClipHotkey, out _) ? ClipHotkey : defaults.ClipHotkey,
-            RecordingHotkey = Hotkey.TryParse(RecordingHotkey, out _) ? RecordingHotkey : defaults.RecordingHotkey,
-            ScreenshotHotkey = Hotkey.TryParse(ScreenshotHotkey, out _) ? ScreenshotHotkey : defaults.ScreenshotHotkey,
+            ClipHotkey = IsKeyboard(ClipHotkey) ? ClipHotkey : defaults.ClipHotkey,
+            RecordingHotkey = IsKeyboard(RecordingHotkey) ? RecordingHotkey : defaults.RecordingHotkey,
+            ScreenshotHotkey = IsKeyboard(ScreenshotHotkey) ? ScreenshotHotkey : defaults.ScreenshotHotkey,
+            MicrophoneDevice = string.IsNullOrWhiteSpace(MicrophoneDevice) ? null : MicrophoneDevice,
+            MicrophoneGainDb = double.IsFinite(MicrophoneGainDb) ? Math.Clamp(MicrophoneGainDb, -20, 30) : 0,
+            PushToTalkKey = Hotkey.TryParse(PushToTalkKey, out _) ? PushToTalkKey : null,
+            StorageLimitGb = Math.Clamp(StorageLimitGb, 0, 100_000),
             ClipsFolder = string.IsNullOrWhiteSpace(ClipsFolder) ? null : ClipsFolder.Trim(),
             CustomGames = [.. (CustomGames ?? []).Where(g => !string.IsNullOrWhiteSpace(g?.Exe) && !string.IsNullOrWhiteSpace(g.Name))],
             IgnoredGames = [.. (IgnoredGames ?? []).Where(e => !string.IsNullOrWhiteSpace(e))],
         };
     }
+
+    private static bool IsKeyboard(string? text) => Hotkey.TryParse(text, out var key) && !key.IsMouse;
 
     public HotkeyMap BuildHotkeys()
     {

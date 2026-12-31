@@ -54,12 +54,17 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
             Thread.Sleep(1000);
             Check("F8 sans jeu ne crée aucun fichier", Files().Length == 0);
 
-            game = Process.Start(new ProcessStartInfo(gameExe) { UseShellExecute = false })!;
+            game = Process.Start(new ProcessStartInfo(gameExe, "--son") { UseShellExecute = false })!;
+            // Même programme, sans fenêtre, sous le nom de Discord.
+            string discordExe = Path.Combine(Path.GetDirectoryName(gameExe)!, "Discord.exe");
+            File.Copy(gameExe, discordExe, overwrite: true);
+            _discord = Process.Start(new ProcessStartInfo(discordExe, "--discord") { UseShellExecute = false })!;
             WaitForLog("Encodeur retenu", 20);
             Console.WriteLine($"Premier plan : {ForegroundTitle()}");
             Thread.Sleep((BufferSeconds + 4) * 1000);
 
             SingleClip("F8", F8);
+            Sound(Files().OrderBy(File.GetCreationTimeUtc).Last());
             SingleClip("Maj+F8, comme en courant", F8, Shift);
             Burst();
             Recording();
@@ -72,6 +77,7 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         {
             if (game is { HasExited: false }) game.Kill();
             game?.Dispose();
+            _discord?.Kill();
             Quit(agent);
         }
         string log = ReadLog();
@@ -131,6 +137,70 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         string last = Files().OrderBy(File.GetCreationTimeUtc).Last();
         string size = Tool("ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", last).Trim();
         Check($"Après un changement de résolution : nouvelle taille ({size})", size == "960,600");
+    }
+
+    private Process? _discord;
+
+    /// <summary>Pistes séparées et synchro : le bip tombe quand le code-barres affiche une seconde entière.</summary>
+    private void Sound(string file)
+    {
+        string tracks = Tool("ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream_tags=handler_name", "-of", "csv=p=0", file)
+            .ReplaceLineEndings(" ").Trim();
+        Check($"Son : quatre pistes ({tracks})", tracks == "arx-mix arx-game arx-microphone arx-chat");
+        if (!Arx.Windows.Audio.AudioDevices.HasOutput())
+        {
+            Console.WriteLine("[NON VÉRIFIÉ] Contenu et synchro du son : aucune sortie audio sur cette machine. À essayer sur un vrai PC.");
+            return;
+        }
+        long start = ReadTimes(file)[0];
+        CheckBeeps("jeu", file, 1, 1000, start, 0, 2500);
+        CheckBeeps("Discord", file, 3, 2500, start, 500, 1000);
+        CheckBeeps("mixage", file, 0, 1000, start, 0, null);
+    }
+
+    private void CheckBeeps(string name, string file, int track, double hertz, long videoStart, int offset, double? foreign)
+    {
+        const int rate = 48_000, window = 240;
+        string raw = Path.Combine(output, "son.f32");
+        Tool("ffmpeg", "-v", "error", "-y", "-i", file, "-map", $"0:a:{track}", "-af", "aresample=async=1:first_pts=0", "-ac", "1", "-f", "f32le", raw);
+        byte[] bytes = File.ReadAllBytes(raw);
+        var samples = new float[bytes.Length / 4];
+        Buffer.BlockCopy(bytes, 0, samples, 0, samples.Length * 4);
+        File.Delete(raw);
+
+        double Power(int from, double frequency)
+        {
+            double re = 0, im = 0;
+            for (int i = 0; i < window; i++)
+            {
+                double angle = 2 * Math.PI * frequency * i / rate;
+                re += samples[from + i] * Math.Cos(angle);
+                im += samples[from + i] * Math.Sin(angle);
+            }
+            return 2 * Math.Sqrt(re * re + im * im) / window;
+        }
+
+        var errors = new List<double>();
+        double leak = 0;
+        bool inside = false;
+        for (int i = 0; i + window < samples.Length; i += 48)
+        {
+            bool loud = Power(i, hertz) > 0.15;
+            if (loud && !inside)
+            {
+                double at = videoStart + (i + window / 2.0) * 1000 / rate - offset;
+                double error = (at % 1000 + 1000) % 1000;
+                if (i > 4800) errors.Add(error > 500 ? error - 1000 : error);
+            }
+            inside = loud;
+            if (foreign is { } other) leak = Math.Max(leak, Power(i, other));
+        }
+        errors.Sort();
+        double middle = errors.Count == 0 ? double.NaN : errors[errors.Count / 2];
+        Console.WriteLine($"      Son {name} : {errors.Count} bips, écart avec l'image {(errors.Count == 0 ? "?" : $"{errors[0]:0} à {errors[^1]:0}")} ms, médiane {middle:0}, autre source {leak:0.000}");
+        Check($"Son {name} : un bip par seconde ({errors.Count})", errors.Count is >= 12 and <= 17);
+        Check($"Son {name} : synchronisé avec l'image ({middle:0} ms)", Math.Abs(middle) <= 60);
+        if (foreign is not null) Check($"Son {name} : rien des autres programmes ({leak:0.000})", leak < 0.02);
     }
 
     private void SingleClip(string name, int key, params int[] modifiers)

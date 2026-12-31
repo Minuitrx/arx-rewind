@@ -56,6 +56,10 @@ internal static unsafe partial class FF
     [LibraryImport(Codec)] public static partial void av_packet_unref(AVPacket* packet);
     [LibraryImport(Codec)] public static partial int av_new_packet(AVPacket* packet, int size);
 
+    [LibraryImport(Util)] public static partial void av_channel_layout_default(AVChannelLayout* layout, int channels);
+    [LibraryImport(Util)] public static partial int av_frame_make_writable(AVFrame* frame);
+    [LibraryImport(Format)] public static partial int av_interleaved_write_frame(AVFormatContext* context, AVPacket* packet);
+
     [LibraryImport(Format, StringMarshalling = StringMarshalling.Utf8)] public static partial int avformat_alloc_output_context2(AVFormatContext** context, void* format, string formatName, string? fileName);
     [LibraryImport(Format)] public static partial void avformat_free_context(AVFormatContext* context);
     [LibraryImport(Format)] public static partial AVStream* avformat_new_stream(AVFormatContext* context, AVCodec* codec);

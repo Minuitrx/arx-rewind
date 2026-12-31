@@ -37,6 +37,11 @@ public sealed class Strings
     public string MenuEncoder => T("Encodeur", "Encoder");
     public string MenuBuffer => T("Stockage du tampon", "Buffer storage");
     public string MenuTarget => T("Image capturée", "Captured image");
+    public string MenuAudio => T("Son", "Sound");
+    public string AudioGame => T("Son du jeu", "Game sound");
+    public string AudioMicrophone => T("Mon micro", "My microphone");
+    public string AudioChat => T("Discord, sur sa propre piste", "Discord, on its own track");
+    public string AudioNoise => T("Réduire le bruit de fond du micro", "Reduce microphone background noise");
     public string MenuGames => T("Jeux", "Games");
     public string MenuShortcuts => T("Raccourcis", "Shortcuts");
     public string MenuFeedback => T("Confirmations", "Confirmations");
