@@ -22,7 +22,10 @@ echo "$sha  $archive" | sha256sum -c -
 
 rm -rf "$target" third_party/extract; mkdir -p third_party/extract
 case "$file" in
-  *.zip) unzip -q "$archive" -d third_party/extract ;;
+  *.zip)
+    # Le tar de Windows lit les zip, celui de Git Bash non.
+    if command -v unzip >/dev/null; then unzip -q "$archive" -d third_party/extract
+    else "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$archive" -C third_party/extract; fi ;;
   *) tar -xf "$archive" -C third_party/extract ;;
 esac
 mv third_party/extract/*/ "$target"

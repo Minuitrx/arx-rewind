@@ -1,0 +1,88 @@
+<p align="center"><img src="assets/icon.svg" width="96" alt=""></p>
+<h1 align="center">ARX REWIND</h1>
+<p align="center">Tu fais une action. Tu appuies sur F8. Elle est gardée.</p>
+
+---
+
+ARX REWIND garde en permanence les dernières secondes de ton jeu. Quand il se passe quelque chose, **F8** en fait un clip. Il tourne près de l'horloge, sans fenêtre, sans compte, sans publicité.
+
+> **Version de test.** Les clips n'ont pas encore de son : il arrive dans la prochaine version. [Ce qui est prévu](ROADMAP.md).
+
+## Installer
+
+1. Télécharge **`ARX-REWIND-Installateur.exe`** depuis la [dernière version](https://github.com/Minuitrx/arx-rewind/releases/latest).
+2. Lance-le. Pas besoin de droits administrateur.
+3. Windows affiche un écran bleu « **Windows a protégé votre ordinateur** ». Clique sur **Informations complémentaires**, puis **Exécuter quand même**.
+4. Une petite orbite apparaît près de l'horloge. Si tu ne la vois pas, clique sur la flèche **^** et fais-la glisser dans la barre.
+
+Il faut Windows 10 (22H2) ou Windows 11, en 64 bits.
+
+### Pourquoi cet écran bleu ?
+
+SmartScreen, le filtre de Windows, bloque par défaut toute application **non signée** que peu de gens ont téléchargée. Signer une application demande un certificat payant, que ce projet gratuit n'a pas. Le message veut dire « éditeur inconnu ». Il ne veut pas dire « virus trouvé ».
+
+Tu n'es pas obligé de me croire sur parole :
+
+- tout le code est public, ici même ;
+- l'installateur est fabriqué par GitHub, pas sur mon PC : [voir les fabrications](https://github.com/Minuitrx/arx-rewind/actions) ;
+- chaque version affiche son empreinte SHA-256. Pour vérifier ton fichier, ouvre PowerShell dans le dossier de téléchargement :
+  ```powershell
+  Get-FileHash .\ARX-REWIND-Installateur.exe
+  ```
+
+Si l'empreinte est différente, ou si le fichier vient d'ailleurs que de cette page, ne l'ouvre pas.
+
+## Utiliser
+
+| Touche | Effet |
+|---|---|
+| **F8** | Garde les 30 dernières secondes |
+| **Alt + F9** | Démarre ou arrête un enregistrement |
+| **Alt + F10** | Capture d'écran |
+
+Tout se règle avec un clic sur l'icône : touches, durée (15 s à 10 min), qualité, dossier, langue.
+
+Les clips sont dans **Vidéos › ARX REWIND**, un dossier par jeu.
+
+L'icône change selon l'état :
+
+| Icône | Signification |
+|---|---|
+| Orbite grise | En attente d'un jeu |
+| Orbite avec un point orange | Prêt : F8 fonctionne |
+| Point orange au centre | Enregistrement en cours |
+| Deux arcs orange | La capture a un problème et redémarre |
+
+## Questions
+
+**Est-ce que je risque un ban ?**
+ARX REWIND n'injecte rien dans le jeu, ne lit pas sa mémoire et n'installe aucun pilote. L'image vient de la fonction de capture officielle de Windows. C'est la méthode la plus prudente possible, mais aucun éditeur d'anti-cheat ne donne de garantie écrite pour ce type d'outil. Je n'en promets donc pas.
+
+**Mon jeu n'est pas détecté.**
+Mets-le au premier plan, reviens sur le bureau, clique sur l'icône, puis **Jeux › Traiter … comme un jeu**.
+
+**Il y a un cadre jaune autour du jeu.**
+C'est Windows 10 qui l'impose aux captures. Il disparaît avec Windows 11.
+
+**Je vois le son de confirmation mais aucun message à l'écran.**
+Le jeu est en plein écran exclusif. Passe-le en « plein écran fenêtré » pour voir les messages. Le clip, lui, est bien gardé.
+
+**F8 sert déjà dans mon jeu.**
+Change la touche dans **Raccourcis**.
+
+**Mes clips ou mon écran sont-ils envoyés quelque part ?**
+Non. La seule connexion sert à chercher les mises à jour sur GitHub, et elle se désactive dans **Général**.
+
+**Ça ne marche pas.**
+Clique sur l'icône, puis **Aide et diagnostic › Exporter les journaux**, et envoie-moi le fichier zip créé sur ton bureau. Ton nom d'utilisateur Windows en est retiré.
+
+**Désinstaller.**
+Paramètres Windows › Applications › ARX REWIND. Tes clips restent. Pour effacer aussi les réglages, supprime le dossier `%LocalAppData%\ArxRewind`.
+
+## Pour les curieux
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) : fonctionnement, choix techniques, licences
+- [ROADMAP.md](ROADMAP.md) : la suite
+- [TESTS_PC.md](TESTS_PC.md) : ce qui est vérifié, et ce qui reste à vérifier sur un vrai PC de jeu
+
+FFmpeg est utilisé sous licence LGPL. Détail des composants dans [docs/LICENCES-TIERCES.md](docs/LICENCES-TIERCES.md).

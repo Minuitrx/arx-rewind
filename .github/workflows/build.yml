@@ -32,6 +32,37 @@ jobs:
       - run: dotnet test --project tests/Arx.Core.Tests -c Release
       - run: dotnet test --project tests/Arx.Media.Tests -c Release
 
+  tests-windows:
+    name: Tests sous Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: FFmpeg
+        run: bash build/get-ffmpeg.sh win64
+      - name: Tests unitaires sous Windows
+        run: |
+          dotnet test --project tests/Arx.Core.Tests -c Release
+          dotnet test --project tests/Arx.Media.Tests -c Release
+      - name: Tests du shader et des dessins
+        env:
+          ARX_IMAGES: ${{ github.workspace }}\artifacts\images
+        run: dotnet test --project tests/Arx.Windows.Tests -c Release
+
+      - name: Images à relire
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: images
+          path: artifacts/images
+          if-no-files-found: ignore
+
   windows:
     name: Application Windows
     runs-on: windows-latest
@@ -51,15 +82,6 @@ jobs:
         run: echo "version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)" >> "$GITHUB_OUTPUT"
       - name: FFmpeg
         run: bash build/get-ffmpeg.sh win64
-
-      - name: Tests unitaires sous Windows
-        run: |
-          dotnet test --project tests/Arx.Core.Tests -c Release
-          dotnet test --project tests/Arx.Media.Tests -c Release
-      - name: Tests du shader et des dessins
-        env:
-          ARX_IMAGES: ${{ github.workspace }}\artifacts\images
-        run: dotnet test --project tests/Arx.Windows.Tests -c Release
 
       - name: Publication
         run: |
@@ -97,14 +119,12 @@ jobs:
 
       - name: Résultats du scénario
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: resultats
-          path: |
-            artifacts/resultats
-            artifacts/images
+          path: artifacts/resultats
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: installateur
           path: artifacts/installateur
@@ -112,7 +132,7 @@ jobs:
 
   release:
     name: Release GitHub
-    needs: [tests-linux, windows]
+    needs: [tests-linux, tests-windows, windows]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
