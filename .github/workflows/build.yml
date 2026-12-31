@@ -56,6 +56,27 @@ jobs:
           ARX_IMAGES: ${{ github.workspace }}\artifacts\images
         run: dotnet test --project tests/Arx.Windows.Tests -c Release
 
+      - name: Planche de contrôle
+        if: always()
+        shell: pwsh
+        run: |
+          # Tout est réuni en une image, imprimée dans le journal pour une relecture sans téléchargement.
+          Add-Type -AssemblyName System.Drawing
+          $files = Get-ChildItem artifacts/images -Filter *.bmp -ErrorAction SilentlyContinue | Where-Object Name -ne 'mesure.bmp' | Sort-Object Name
+          if (-not $files) { exit 0 }
+          $sheet = New-Object Drawing.Bitmap 1100, 900
+          $g = [Drawing.Graphics]::FromImage($sheet)
+          $g.Clear([Drawing.Color]::FromArgb(70, 70, 70))
+          $x = 10; $y = 10; $row = 0
+          foreach ($file in $files) {
+            $image = [Drawing.Image]::FromFile($file.FullName)
+            if ($x + $image.Width + 10 -gt $sheet.Width) { $x = 10; $y += $row + 10; $row = 0 }
+            $g.DrawImage($image, $x, $y, $image.Width, $image.Height)
+            $x += $image.Width + 10; $row = [Math]::Max($row, $image.Height)
+            $image.Dispose()
+          }
+          $sheet.Save("$pwd/artifacts/images/planche.png")
+          "IMAGE planche"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/artifacts/images/planche.png"))
       - name: Images à relire
         if: always()
         uses: actions/upload-artifact@v6
@@ -118,6 +139,16 @@ jobs:
           if ($u.ExitCode -ne 0) { throw "La désinstallation a rendu $($u.ExitCode)" }
           if (Test-Path "$env:LOCALAPPDATA\ArxRewindApp\current\ArxRewind.exe") { throw 'Des fichiers restent après la désinstallation' }
 
+      - name: Journal de l'agent
+        if: always()
+        run: cat artifacts/resultats/journaux/*.log || true
+      - name: Une image de clip
+        if: always()
+        run: |
+          clip="$(find artifacts/resultats/clips -name '*.mp4' | head -1)"
+          [ -n "$clip" ] || exit 0
+          third_party/ffmpeg-win64/bin/ffmpeg.exe -v error -y -sseof -1 -i "$clip" -frames:v 1 -vf scale=480:-2 artifacts/resultats/apercu.png
+          echo "IMAGE clip"; base64 -w 0 artifacts/resultats/apercu.png; echo
       - name: Résultats du scénario
         if: always()
         uses: actions/upload-artifact@v6
