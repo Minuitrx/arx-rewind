@@ -1,0 +1,124 @@
+# Architecture
+
+## Vue d'ensemble
+
+```
+┌──────────────────── ArxRewind.exe (agent, NativeAOT) ────────────────────┐
+│                                                                          │
+│  Fil « raccourcis »         Fil « capture »            Fil « écriture »  │
+│  RegisterHotKey             horloge 60 Hz              vide l'anneau     │
+│  + Raw Input                WGC → shader NV12          → segments        │
+│        │                    → AMF / NVENC / QSV        → enregistrement  │
+│        │                          │                          │           │
+│        │                          └── anneau natif ──────────┘           │
+│        ▼                                                     ▼           │
+│  Fil « clips » ◄──────────── segments (disque ou RAM) ────────           │
+│  attend l'instant de F8, assemble le MP4 sans ré-encoder                 │
+└──────────────────────────────────────────────────────────────────────────┘
+        ▲ jalon 2 : canal local, puis lancement à la demande
+┌───────┴────────── ArxRewind.App.exe (interface) ─────────┐
+│  Bibliothèque, éditeur, réglages. Fermée = 0 Mo utilisé. │
+└──────────────────────────────────────────────────────────┘
+```
+
+## Arborescence
+
+| Dossier | Rôle | Tourne sous Linux |
+|---|---|---|
+| `src/Arx.Core` | Logique pure : buffer, segments, raccourcis, détection de jeu, réglages, textes | oui |
+| `src/Arx.Media` | FFmpeg : encodeurs, écriture MP4, PNG | oui |
+| `src/Arx.Windows` | Direct3D 11, Windows.Graphics.Capture, Win32 | non |
+| `src/Arx.Agent` | L'exécutable de la zone de notification | non |
+| `src/Arx.Measure` | `ArxMesure.exe`, mesure RAM / CPU / GPU de l'agent | non |
+| `tests/*` | Tests unitaires, faux jeu et test de bout en bout | en partie |
+
+Tout ce qui peut être testé sans Windows est dans `Core` et `Media`.
+
+## Priorité 1 : aucune injection
+
+L'agent n'ouvre **jamais** un jeu en lecture mémoire, n'y charge aucune DLL et n'installe aucun hook clavier.
+
+| Besoin | Moyen utilisé | Ce qu'on évite |
+|---|---|---|
+| Image | `Windows.Graphics.Capture`, fourni par Windows | Hook de `Present` |
+| Touches | `RegisterHotKey` et Raw Input | `SetWindowsHookEx` |
+| Jeu au premier plan | `SetWinEventHook` **hors contexte** | Hook en contexte |
+| Nom du jeu | Chemin de l'exe via `PROCESS_QUERY_LIMITED_INFORMATION` | `PROCESS_VM_READ`, liste des modules |
+| Confirmation à l'écran | Fenêtre séparée, transparente aux clics | Dessin dans le jeu |
+
+Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce tableau réduit le risque au minimum connu, il ne constitue pas une garantie de leur part.
+
+## Priorité 2 : impact minimal
+
+- **NativeAOT** pour l'agent : pas de compilateur JIT ni de runtime complet en mémoire.
+- **La capture est tirée, pas poussée.** L'agent lit une image par battement d'horloge. Un jeu à 240 FPS ne déclenche pas 240 copies par seconde.
+- **L'image reste sur le GPU.** Le shader convertit en NV12 dans la carte graphique, l'encodeur lit directement cette texture. Seul le flux déjà compressé (2 à 5 Mo/s) passe par la RAM.
+- **Écran figé** : la cadence tombe à 2 images/s jusqu'au prochain mouvement.
+- **Mises à jour** cherchées dans un processus temporaire, jamais pendant une partie.
+
+## Priorité 3 : un F8 n'est jamais perdu
+
+| Risque | Parade |
+|---|---|
+| Une autre app possède déjà F8 (Medal, par exemple) | Deux écoutes indépendantes. Si `RegisterHotKey` échoue, Raw Input prend le relais |
+| F8 pressé en courant ou accroupi (Maj, Ctrl) | La touche de clip accepte n'importe quel modificateur |
+| Le même appui vu deux fois | Dédoublonnage par source, pas par délai : deux vrais appuis rapides comptent |
+| Appui pendant une sauvegarde | File d'attente. Les segments nécessaires sont verrouillés dès l'appui |
+| Appuis à moins d'une seconde d'écart | Fusionnés en un clip prolongé jusqu'au dernier appui |
+| Dernières images encore dans l'encodeur | La sauvegarde attend l'instant exact de l'appui |
+| Jeu fermé juste après l'action | Le buffer reste disponible 2 minutes |
+| Pilote graphique réinitialisé | La capture redémarre seule, l'ancien buffer est conservé |
+| L'agent plante pendant la sauvegarde | Demande journalisée sur disque, reprise au lancement suivant |
+| Disque du buffer plein | Bascule en RAM, avec avertissement |
+| Disque des clips plein | Nouvelles tentatives, puis reprise au prochain lancement |
+| Aucun jeu capturé | Son et message distincts : jamais de silence |
+
+## Format des segments
+
+Chaque segment dure environ 4 s et commence par une image clé.
+
+```
+"ARXSEG01" | taille | description JSON (codec, résolution, extradata, heure UTC)
+puis, pour chaque paquet : en-tête de 32 octets | données
+```
+
+Un segment se suffit à lui-même : après un plantage, il se relit seul. Un fichier coupé net reste lisible jusqu'au dernier paquet complet.
+
+Le buffer est écrit avec l'attribut « temporaire » : Windows garde ces fichiers en cache et évite des écritures physiques quand il a de la mémoire libre. Ordre de grandeur sur disque : 7 Go par heure en 1080p60 qualité Standard, remplacés au fur et à mesure. Le mode RAM évite toute écriture.
+
+## Choix des bibliothèques
+
+| Besoin | Choix | Licence | Pourquoi | Écarté |
+|---|---|---|---|---|
+| Encodage, MP4, montage | **FFmpeg 8.1**, build partagé LGPL de BtbN | LGPL 2.1+ | Une seule dépendance pour AMF, NVENC et QSV avec textures D3D11, le MP4, puis tout l'éditeur | *Media Foundation* : réglages inégaux selon les pilotes. *SDK AMF/NVENC/QSV en direct* : trois intégrations à maintenir |
+| Structures FFmpeg | **FFmpeg.AutoGen.Abstractions** | MIT | Structures générées depuis les en-têtes. Les appels natifs sont déclarés à la main, compatibles AOT | *FFmpeg.AutoGen* complet : chargement par délégués |
+| Win32, Direct3D 11 | **TerraFX.Interop.Windows** | MIT | Mêmes noms que la doc Microsoft, aucune allocation, retiré par AOT si inutilisé | *Vortice* : objets gérés à chaque appel. *SharpDX* : abandonné |
+| Capture | **Projection Windows SDK** (C#/WinRT) | MIT | API officielle | *Desktop Duplication* : un seul écran entier, pas de fenêtre |
+| Installateur, mises à jour | **Velopack** | MIT | Installation sans droits admin, mises à jour différentielles depuis GitHub Releases | *Inno Setup*, *MSIX* : mises à jour à écrire soi-même, ou signature obligatoire |
+| Interface (jalon 2) | **Avalonia** | MIT | Rendu vérifiable en CI sans écran, démarrage rapide, compatible AOT | *WPF* : pas d'AOT. *WinUI 3* : runtime à installer |
+| Tests | **xUnit v3** | Apache 2.0 | Standard | |
+
+### Respect de la LGPL
+
+Les DLL de FFmpeg sont livrées telles quelles, à côté de l'exécutable, et remplaçables. Le build utilisé exclut les composants GPL (x264, x265). La version et l'empreinte exactes sont dans `build/ffmpeg.json`, la licence est jointe à l'installation.
+
+Les brevets H.264 et HEVC sont un sujet distinct de la licence logicielle. ARX REWIND utilise l'encodeur du GPU ou celui de Windows, et n'embarque pas x264.
+
+## Encodeurs
+
+Ordre d'essai : le fabricant du GPU **qui affiche le jeu**, puis les autres, puis le logiciel avec un avertissement visible.
+
+| GPU | H.264 | HEVC | AV1 | Transfert |
+|---|---|---|---|---|
+| AMD | `h264_amf` | `hevc_amf` | `av1_amf` (RX 7000+) | texture D3D11 |
+| NVIDIA | `h264_nvenc` | `hevc_nvenc` | `av1_nvenc` (RTX 40+) | texture D3D11 |
+| Intel | `h264_qsv` | `hevc_qsv` | `av1_qsv` (Arc, Core Ultra) | texture D3D11 convertie en surface QSV, sinon mémoire |
+| Aucun | `h264_mf` (Microsoft) | | | mémoire |
+
+Un Ryzen 9000 contient aussi un petit GPU AMD. L'agent choisit la carte reliée à l'écran du jeu, pas la première de la liste.
+
+## Limites connues
+
+- **Windows 10** affiche un liseré jaune autour de la fenêtre capturée. Seul Windows 11 permet de le retirer.
+- **Plein écran exclusif** : certains anciens jeux n'y livrent aucune image à Windows. L'agent bascule alors sur la capture de l'écran.
+- **Clip légèrement plus long que demandé** : il commence à l'image clé précédente, au plus 2 s avant.

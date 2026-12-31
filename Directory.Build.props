@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <!-- Numéro unique : la CI publie une Release quand il change sur main. -->
+    <Version>0.1.0</Version>
+    <Product>ARX REWIND</Product>
+    <Company>ARX REWIND</Company>
+    <Copyright>ARX REWIND</Copyright>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <WindowsTfm>net10.0-windows10.0.26100.0</WindowsTfm>
+    <WindowsMinVersion>10.0.19041.0</WindowsMinVersion>
+  </PropertyGroup>
+</Project>
