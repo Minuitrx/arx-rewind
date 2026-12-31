@@ -7,6 +7,9 @@ public enum PacketFlags : byte
 {
     None = 0,
     Key = 1,
+
+    /// <summary>Des paquets manquent juste avant celui-ci.</summary>
+    AfterGap = 2,
 }
 
 /// <summary>En-tête d'un paquet encodé. Les temps sont en 90 kHz depuis le début de l'époque.</summary>

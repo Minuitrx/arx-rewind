@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ArxBoutEnBout</AssemblyName>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Arx.Windows/Arx.Windows.csproj" />
+    <PackageReference Include="TerraFX.Interop.Windows" />
+  </ItemGroup>
+</Project>

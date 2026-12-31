@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ArxMesure</AssemblyName>
+    <RootNamespace>Arx.Measure</RootNamespace>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(WindowsMinVersion)</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishAot>true</PublishAot>
+    <ApplicationIcon>../../assets/arx-rewind.ico</ApplicationIcon>
+    <Description>ARX REWIND, mesure RAM et CPU</Description>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <EventSourceSupport>false</EventSourceSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Arx.Windows/Arx.Windows.csproj" />
+  </ItemGroup>
+</Project>

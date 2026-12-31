@@ -72,6 +72,7 @@ public sealed class Strings
         CaptureTarget.Window => T("Fenêtre du jeu seulement", "Game window only"),
         _ => T("Écran entier", "Entire screen"),
     };
+    public string DesktopName => T("Bureau", "Desktop");
     public string CaptureDesktop => T("Capturer aussi le bureau", "Also capture the desktop");
     public string CaptureCursor => T("Afficher la souris", "Show the mouse cursor");
     public string AddGame(string exe) => T($"Traiter {exe} comme un jeu", $"Treat {exe} as a game");
@@ -119,10 +120,15 @@ public sealed class Strings
     public string KeyConflict => T("Cette touche sert déjà à une autre action", "That key is already used for another action");
     public string AlreadyRunning => T("ARX REWIND tourne déjà, près de l'horloge", "ARX REWIND is already running, near the clock");
     public string Welcome(string key) => T($"ARX REWIND est prêt. Lance un jeu, puis {key}", $"ARX REWIND is ready. Start a game, then {key}");
+    public string StartFailedTitle => "ARX REWIND";
+    public string StartFailed(string detail) => T($"ARX REWIND n'a pas pu démarrer.\n\n{detail}\n\nRéinstalle l'application. Si le problème revient, envoie les journaux.",
+        $"ARX REWIND could not start.\n\n{detail}\n\nReinstall the app. If it happens again, send the logs.");
     public string LogsExported => T("Journaux exportés sur le bureau", "Logs exported to the desktop");
     public string LogsExportFailed => T("Export des journaux impossible", "Could not export logs");
     public string UpdateReady(string version) => T($"Version {version} prête à installer", $"Version {version} ready to install");
     public string UpdateNone => T("Tu as déjà la dernière version", "You already have the latest version");
+    public string UpdateInstalled(string version) => T($"Mise à jour installée : version {version}", $"Updated to version {version}");
+    public string UpdateNotInstalled => T("Mises à jour réservées à la version installée", "Updates need the installed version");
     public string UpdateFailed => T("Recherche de mise à jour impossible", "Could not check for updates");
     public string FolderUnavailable => T("Ce dossier n'est pas accessible en écriture", "That folder is not writable");
 }

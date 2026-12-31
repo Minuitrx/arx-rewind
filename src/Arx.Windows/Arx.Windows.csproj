@@ -5,6 +5,7 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Arx.Windows.Tests" />
     <ProjectReference Include="../Arx.Core/Arx.Core.csproj" />
     <ProjectReference Include="../Arx.Media/Arx.Media.csproj" />
     <PackageReference Include="TerraFX.Interop.Windows" />

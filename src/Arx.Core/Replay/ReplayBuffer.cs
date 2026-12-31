@@ -50,6 +50,8 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
     private long _latestTicks = long.MinValue;
     private bool _usingFallback;
     private bool _waitingForKey;
+    private bool _disposed;
+    private bool _released;
 
     public ReplayBuffer(ISegmentStorage storage, TimeSpan duration, Func<ISegmentStorage>? fallbackFactory = null,
         TimeSpan? fallbackDuration = null)
@@ -95,6 +97,7 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
     {
         lock (_gate)
         {
+            if (_disposed) return;
             SealCurrent();
             _epoch = epoch;
             _waitingForKey = true;
@@ -117,6 +120,7 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
         lock (_gate)
         {
             if (_epoch is null) return;
+            if ((header.Flags & PacketFlags.AfterGap) != 0) MarkDiscontinuity();
             bool videoKey = header.IsKey && _epoch.Streams[header.Stream].Kind == StreamKind.Video;
             if (_waitingForKey && !videoKey) return;
             _waitingForKey = false;
@@ -266,15 +270,28 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
         }
     }
 
+    /// <summary>
+    /// N'accepte plus d'images. Les segments ne partent qu'une fois les réservations rendues :
+    /// un appui accepté juste avant garde ses images.
+    /// </summary>
     public void Dispose()
     {
         lock (_gate)
         {
-            Clear();
+            _disposed = true;
+            SealCurrent();
             _epoch = null;
-            _storage.Dispose();
             Monitor.PulseAll(_gate);
+            ReleaseIfUnused();
         }
+    }
+
+    private void ReleaseIfUnused()
+    {
+        if (!_disposed || _released || _holds.Count > 0) return;
+        _released = true;
+        Clear();
+        _storage.Dispose();
     }
 
     private sealed class Hold(ReplayBuffer owner, long fromTicks) : IDisposable
@@ -285,7 +302,9 @@ public sealed class ReplayBuffer : IPacketSink, IDisposable
         {
             lock (owner._gate)
             {
-                if (owner._holds.Remove(this)) owner.Evict();
+                if (!owner._holds.Remove(this)) return;
+                owner.Evict();
+                owner.ReleaseIfUnused();
             }
         }
     }

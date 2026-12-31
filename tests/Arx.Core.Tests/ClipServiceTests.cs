@@ -66,6 +66,24 @@ public class ClipServiceTests
     }
 
     [Fact]
+    public void Changer_de_tampon_juste_apres_l_appui_ne_perd_pas_le_clip()
+    {
+        using var bench = new Bench();
+        var old = bench.Source.Buffer!;
+        long press;
+        using (new LiveFeed(old))
+        {
+            press = Clock.Now;
+            Assert.Equal(ClipRequestResult.Accepted, bench.Service.RequestClip(press, TimeSpan.FromSeconds(10)));
+        }
+        old.Dispose();
+        bench.Source.Buffer = new ReplayBuffer(new MemorySegmentStorage(), TimeSpan.FromSeconds(30));
+        bench.Finish();
+        Assert.InRange(Assert.Single(bench.Saved).Seconds, 9, 13);
+        Assert.Empty(bench.Failed);
+    }
+
+    [Fact]
     public void Le_clip_contient_l_instant_exact_de_l_appui()
     {
         using var bench = new Bench();

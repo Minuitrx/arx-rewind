@@ -1,0 +1,125 @@
+using TerraFX.Interop.Windows;
+
+namespace Arx.Windows.Shell;
+
+public enum AgentCommand { Show = 1, Quit = 2, Clip = 3 }
+
+/// <summary>
+/// Fenêtre invisible du fil d'interface : icône, menu, messages à l'écran et commandes envoyées par
+/// un second lancement de l'application.
+/// </summary>
+public sealed unsafe class AgentWindow : MessageWindow
+{
+    private const string ClassName = "ArxRewindAgent";
+    private const nuint TickTimer = 1;
+    private const uint NotifySelect = WM.WM_USER, NotifyKeySelect = WM.WM_USER + 1;
+    private const nuint ResumeAutomatic = 0x12;
+    private static readonly uint TaskbarCreated = Register("TaskbarCreated");
+    private static readonly uint CommandMessage = Register("ArxRewindCommand");
+
+    private readonly TrayIcon _tray;
+    private readonly Overlay _overlay;
+    private TrayState _state;
+    private string _tip = "ARX REWIND";
+    private bool _menuOpen;
+
+    public AgentWindow() : base(ClassName, WS.WS_POPUP, WS.WS_EX_TOOLWINDOW)
+    {
+        _tray = new TrayIcon(Handle);
+        _overlay = new Overlay();
+        // Un agent lancé en administrateur doit encore entendre une commande envoyée sans droits élevés.
+        Win32.ChangeWindowMessageFilterEx(Handle, CommandMessage, 1, null);
+        Win32.ChangeWindowMessageFilterEx(Handle, TaskbarCreated, 1, null);
+    }
+
+    public Func<PopupMenu>? BuildMenu { get; set; }
+    public event Action<AgentCommand>? CommandReceived;
+    public event Action? Tick;
+    public event Action? Resumed;
+    public event Action? DisplayChanged;
+    public event Action? SessionEnding;
+
+    /// <summary>Transmet une commande à l'agent déjà lancé. Faux s'il est introuvable.</summary>
+    public static bool Send(AgentCommand command)
+    {
+        HWND window;
+        fixed (char* name = ClassName) window = Win32.FindWindowW(name, null);
+        return window != HWND.NULL && Win32.PostMessageW(window, CommandMessage, (nuint)command, 0) != 0;
+    }
+
+    private static uint Register(string name)
+    {
+        fixed (char* text = name) return Win32.RegisterWindowMessageW(text);
+    }
+
+    public void SetTray(TrayState state, string tip)
+    {
+        if (state == _state && tip == _tip) return;
+        _state = state;
+        _tip = tip;
+        _tray.Set(state, tip);
+    }
+
+    public void ShowTray() => _tray.Set(_state, _tip);
+
+    public void StartTicking(uint milliseconds) => Win32.SetTimer(Handle, TickTimer, milliseconds, null);
+
+    public void ShowMessage(string text, OverlayTone tone, HMONITOR monitor, double seconds) => _overlay.Show(text, tone, monitor, seconds);
+
+    private void OpenMenu(int x, int y)
+    {
+        if (_menuOpen || BuildMenu is null) return;
+        _menuOpen = true;
+        try { BuildMenu().Show(Handle, x, y); }
+        finally { _menuOpen = false; }
+    }
+
+    protected override nint? OnMessage(uint message, nuint wParam, nint lParam)
+    {
+        if (message == TaskbarCreated)
+        {
+            _tray.Restore();
+            return 0;
+        }
+        if (message == CommandMessage)
+        {
+            CommandReceived?.Invoke((AgentCommand)wParam);
+            return 0;
+        }
+        switch (message)
+        {
+            case TrayIcon.CallbackMessage:
+                uint notification = (uint)lParam & 0xFFFF;
+                if (notification is WM.WM_CONTEXTMENU or NotifySelect or NotifyKeySelect)
+                    OpenMenu((short)(wParam & 0xFFFF), (short)(wParam >> 16 & 0xFFFF));
+                return 0;
+            case WM.WM_TIMER when wParam == TickTimer:
+                Tick?.Invoke();
+                return 0;
+            case WM.WM_SETTINGCHANGE:
+                _tray.Set(_state, _tip);
+                return 0;
+            case WM.WM_DISPLAYCHANGE:
+                _tray.Set(_state, _tip);
+                DisplayChanged?.Invoke();
+                return 0;
+            case WM.WM_POWERBROADCAST when wParam == ResumeAutomatic:
+                Resumed?.Invoke();
+                return 1;
+            case WM.WM_QUERYENDSESSION:
+                return 1;
+            case WM.WM_ENDSESSION when wParam != 0:
+                SessionEnding?.Invoke();
+                return 0;
+            default:
+                return null;
+        }
+    }
+
+    public override void Dispose()
+    {
+        _overlay.Dispose();
+        _tray.Dispose();
+        base.Dispose();
+    }
+}

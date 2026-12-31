@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="ARX REWIND">
+  <!-- Anneau d'orbite ouvert. Le point orange le parcourt à rebours. -->
+  <path d="M 92.6 49.6 A 86 86 0 1 1 42.2 122.5" fill="none" stroke="#F2EFEA" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="67.2" cy="67.2" r="21" fill="#FF5A1F"/>
+</svg>

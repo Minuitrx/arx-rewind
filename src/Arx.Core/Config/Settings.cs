@@ -127,6 +127,13 @@ public sealed class SettingsStore
         Changed?.Invoke(before, after);
     }
 
+    /// <summary>Crée le fichier au premier lancement, pour qu'il soit trouvable et modifiable.</summary>
+    public void SaveIfMissing()
+    {
+        lock (_gate)
+            if (!File.Exists(_path)) Save(_current);
+    }
+
     private void Save(Settings settings)
     {
         try

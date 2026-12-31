@@ -1,0 +1,299 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using Arx.Core.Config;
+using Arx.Core.Util;
+using Arx.Windows.Shell;
+using TerraFX.Interop.Windows;
+using Win32 = TerraFX.Interop.Windows.Windows;
+
+// Scénario complet, avec l'application publiée : lancer le jeu, appuyer sur F8, relire les clips.
+// Usage : ArxBoutEnBout <dossier de l'app> <faux jeu.exe> <dossier de ffmpeg> <dossier de sortie>
+Console.OutputEncoding = Encoding.UTF8;
+var test = new Scenario(args[0], args[1], args[2], args[3]);
+return test.Run();
+
+internal sealed unsafe class Scenario(string appFolder, string gameExe, string ffmpegFolder, string output)
+{
+    private const int BufferSeconds = 15;
+    private const int F8 = 0x77, F9 = 0x78, F10 = 0x79, Shift = 0x10, Alt = 0x12;
+    private static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArxRewind");
+    private readonly string _clips = Path.Combine(output, "clips");
+    private readonly List<string> _failures = [];
+
+    private string Agent => Path.Combine(appFolder, "ArxRewind.exe");
+
+    public int Run()
+    {
+        Win32.timeBeginPeriod(1);
+        Directory.CreateDirectory(output);
+        if (Directory.Exists(Data)) throw new InvalidOperationException($"{Data} existe déjà : ce test ne tourne que sur une machine neuve.");
+        new SettingsStore(Path.Combine(Data, "reglages.json")).Update(s => s with
+        {
+            BufferSeconds = BufferSeconds, ClipsFolder = _clips, StartWithWindows = false, AutoUpdate = false,
+            CustomGames = [new CustomGame { Exe = Path.GetFileName(gameExe), Name = "Faux jeu" }],
+        });
+
+        using var agent = Process.Start(new ProcessStartInfo(Agent, "--demarrage") { UseShellExecute = false })!;
+        Process? game = null;
+        try
+        {
+            Thread.Sleep(3000);
+            Check("L'agent reste ouvert", !agent.HasExited);
+            Press(F8);
+            Thread.Sleep(1000);
+            Check("F8 sans jeu ne crée aucun fichier", Files().Length == 0);
+
+            game = Process.Start(new ProcessStartInfo(gameExe) { UseShellExecute = false })!;
+            WaitForLog("Encodeur retenu", 20);
+            Console.WriteLine($"Premier plan : {ForegroundTitle()}");
+            Thread.Sleep((BufferSeconds + 4) * 1000);
+
+            SingleClip("F8", F8);
+            SingleClip("Maj+F8, comme en courant", F8, Shift);
+            Burst();
+            Recording();
+            Screenshot();
+            Measure();
+            AfterGameClosed(game);
+        }
+        finally
+        {
+            if (game is { HasExited: false }) game.Kill();
+            game?.Dispose();
+            using var quit = Process.Start(new ProcessStartInfo(Agent, "--quitter") { UseShellExecute = false })!;
+            quit.WaitForExit(10_000);
+            Check("L'agent se ferme proprement", agent.WaitForExit(30_000) && agent.ExitCode == 0);
+            if (!agent.HasExited) agent.Kill();
+            CopyLogs();
+        }
+        string log = ReadLog();
+        Check("Aucune erreur dans le journal", !log.Contains(" ERREUR "));
+        Check("Aucun segment oublié sur le disque", Directory.GetFiles(Path.Combine(Data, "tampon")).Length == 0);
+
+        Console.WriteLine();
+        Console.WriteLine(_failures.Count == 0 ? "SCÉNARIO RÉUSSI" : $"{_failures.Count} ÉCHEC(S) :\n  - " + string.Join("\n  - ", _failures));
+        return _failures.Count == 0 ? 0 : 1;
+    }
+
+    private void SingleClip(string name, int key, params int[] modifiers)
+    {
+        var before = Files();
+        long pressed = Press(key, modifiers);
+        string[] created = WaitForFiles(before, 1, 15);
+        Check($"{name} : un clip et un seul", created.Length == 1);
+        if (created.Length == 0) return;
+        Verify(name, created[0], pressed);
+        Thread.Sleep(1500);
+    }
+
+    /// <summary>Cinq appuis pendant que les sauvegardes précédentes sont encore en cours.</summary>
+    private void Burst()
+    {
+        var before = Files();
+        var presses = new List<long>();
+        for (int i = 0; i < 5; i++)
+        {
+            presses.Add(Press(F8));
+            Thread.Sleep(1200);
+        }
+        string[] created = WaitForFiles(before, 5, 30);
+        Check($"Cinq appuis rapprochés : cinq clips (obtenus : {created.Length})", created.Length == 5);
+        for (int i = 0; i < Math.Min(created.Length, presses.Count); i++) Verify($"Rafale {i + 1}", created[i], presses[i]);
+    }
+
+    private void Recording()
+    {
+        var before = Files();
+        Press(F9, Alt);
+        Thread.Sleep(6000);
+        long stopped = Press(F9, Alt);
+        string[] created = WaitForFiles(before, 1, 15);
+        Check("Enregistrement manuel : un fichier", created.Length == 1);
+        if (created.Length == 0) return;
+        Thread.Sleep(1500);
+        var times = ReadTimes(created[0]);
+        double seconds = times.Count == 0 ? 0 : (times[^1] - times[0]) / 1000.0;
+        Check($"Enregistrement manuel : durée correcte ({seconds:0.00} s pour 6 s)", seconds is > 5 and < 7.5);
+        Check("Enregistrement manuel : va jusqu'à l'arrêt", times.Count > 0 && Math.Abs(times[^1] - Stamp(stopped)) < 400);
+    }
+
+    private void Screenshot()
+    {
+        Press(F10, Alt);
+        string[] pictures = [];
+        for (int i = 0; i < 50 && pictures.Length == 0; i++)
+        {
+            Thread.Sleep(200);
+            pictures = Directory.Exists(_clips) ? Directory.GetFiles(_clips, "*.png", SearchOption.AllDirectories) : [];
+        }
+        Check("Capture d'écran : un fichier", pictures.Length == 1);
+        if (pictures.Length == 0) return;
+        Thread.Sleep(500);
+        string size = Tool("ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", pictures[0]).Trim();
+        Check($"Capture d'écran : taille du jeu ({size})", size == "960,540");
+    }
+
+    private void Measure()
+    {
+        string report = Path.Combine(output, "mesure.txt");
+        using var tool = Process.Start(new ProcessStartInfo(Path.Combine(appFolder, "ArxMesure.exe"), $"--auto --secondes 30 --rapport \"{report}\"") { UseShellExecute = false })!;
+        Check("L'outil de mesure se termine", tool.WaitForExit(60_000));
+        Check("L'outil de mesure produit un rapport", File.Exists(report));
+        Check("Budget de 150 Mo tenu sur cette machine", tool.HasExited && tool.ExitCode == 0);
+    }
+
+    private void AfterGameClosed(Process game)
+    {
+        game.CloseMainWindow();
+        game.WaitForExit(5000);
+        long closed = Clock.Now;
+        Thread.Sleep(3000);
+        var before = Files();
+        Press(F8);
+        string[] created = WaitForFiles(before, 1, 15);
+        Check("F8 juste après la fermeture du jeu : clip gardé", created.Length == 1);
+        if (created.Length == 0) return;
+        var times = ReadTimes(created[0]);
+        Check("Ce clip va jusqu'à la fermeture", times.Count > 0 && Math.Abs(times[^1] - Stamp(closed)) < 600);
+    }
+
+    private void Verify(string name, string file, long pressed)
+    {
+        var times = ReadTimes(file);
+        if (times.Count < 10)
+        {
+            Check($"{name} : images lisibles ({times.Count})", false);
+            return;
+        }
+        long end = times[^1] - Stamp(pressed);
+        double seconds = (times[^1] - times[0]) / 1000.0;
+        int backwards = times.Zip(times.Skip(1)).Count(p => p.Second < p.First);
+        double worstGap = times.Zip(times.Skip(1)).Max(p => p.Second - p.First);
+        int distinct = times.Distinct().Count();
+        Console.WriteLine($"      {Path.GetFileName(file)} : {times.Count} images, {distinct} différentes, {seconds:0.00} s, " +
+                          $"dernière image à {end:+0;-0} ms de l'appui, plus grand saut {worstGap:0} ms");
+        Check($"{name} : s'arrête à l'instant de l'appui ({end:+0;-0} ms)", Math.Abs(end) <= 150);
+        Check($"{name} : dure ce qui est demandé ({seconds:0.0} s)", seconds is >= BufferSeconds - 0.3 and <= BufferSeconds + 2.6);
+        Check($"{name} : images dans l'ordre", backwards == 0);
+        Check($"{name} : aucun trou de plus d'une seconde", worstGap < 1000);
+    }
+
+    /// <summary>Décode le fichier et lit le code-barres de chaque image.</summary>
+    private List<long> ReadTimes(string file)
+    {
+        const int width = 240, bits = 24, block = 10, height = 135;
+        string raw = Path.Combine(output, "decode.gray");
+        Tool("ffmpeg", "-v", "error", "-y", "-i", file, "-fps_mode", "passthrough", "-vf", $"scale={width}:{height}:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", raw);
+        var times = new List<long>();
+        var image = new byte[width * height];
+        using (var stream = File.OpenRead(raw))
+        {
+            while (stream.ReadAtLeast(image, image.Length, throwOnEndOfStream: false) == image.Length)
+            {
+                long value = 0;
+                bool valid = true;
+                for (int bit = 0; bit < bits; bit++)
+                {
+                    int x = bit * block + block / 2;
+                    int direct = image[(2 + 5) * width + x], inverse = image[(2 + 15) * width + x];
+                    if (Math.Abs(direct - inverse) < 60) valid = false;
+                    if (direct > inverse) value |= 1L << bit;
+                }
+                if (valid) times.Add(value);
+            }
+        }
+        File.Delete(raw);
+        return times;
+    }
+
+    private static long Stamp(long ticks) => ticks / Clock.TicksPerMillisecond & (1 << 24) - 1;
+
+    private static long Press(int key, params int[] modifiers)
+    {
+        foreach (int modifier in modifiers) Send(modifier, false);
+        if (modifiers.Length > 0) Thread.Sleep(30);
+        long now = Clock.Now;
+        Send(key, false);
+        Thread.Sleep(40);
+        Send(key, true);
+        foreach (int modifier in modifiers) Send(modifier, true);
+        return now;
+    }
+
+    private static void Send(int key, bool up)
+    {
+        INPUT input = default;
+        input.type = INPUT.INPUT_KEYBOARD;
+        input.ki.wVk = (ushort)key;
+        input.ki.wScan = (ushort)Win32.MapVirtualKeyW((uint)key, 0);
+        input.ki.dwFlags = up ? 0x2u : 0u;
+        if (Win32.SendInput(1, &input, sizeof(INPUT)) != 1) Console.WriteLine("      SendInput refusé par Windows");
+    }
+
+    private static string ForegroundTitle()
+    {
+        char* text = stackalloc char[200];
+        int length = Win32.GetWindowTextW(Win32.GetForegroundWindow(), text, 200);
+        return new string(text, 0, length);
+    }
+
+    private string[] Files() => Directory.Exists(_clips) ? [.. Directory.GetFiles(_clips, "*.mp4", SearchOption.AllDirectories).Order()] : [];
+
+    private string[] WaitForFiles(string[] before, int count, int seconds)
+    {
+        var limit = Stopwatch.StartNew();
+        string[] created = [];
+        while (limit.Elapsed.TotalSeconds < seconds)
+        {
+            created = [.. Files().Except(before).OrderBy(File.GetCreationTimeUtc)];
+            if (created.Length >= count) break;
+            Thread.Sleep(200);
+        }
+        Thread.Sleep(500);
+        return [.. Files().Except(before).OrderBy(File.GetCreationTimeUtc)];
+    }
+
+    private static string ReadLog()
+    {
+        var text = new StringBuilder();
+        foreach (string file in Directory.GetFiles(Path.Combine(Data, "journaux")))
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            text.Append(new StreamReader(stream).ReadToEnd());
+        }
+        return text.ToString();
+    }
+
+    private void WaitForLog(string text, int seconds)
+    {
+        for (int i = 0; i < seconds * 5; i++)
+        {
+            if (ReadLog().Contains(text)) return;
+            Thread.Sleep(200);
+        }
+        Check($"Le journal annonce « {text} »", false);
+    }
+
+    private void CopyLogs()
+    {
+        string target = Directory.CreateDirectory(Path.Combine(output, "journaux")).FullName;
+        foreach (string file in Directory.GetFiles(Path.Combine(Data, "journaux"))) File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
+    }
+
+    private string Tool(string name, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(Path.Combine(ffmpegFolder, name + ".exe")) { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (string argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        string text = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return text;
+    }
+
+    private void Check(string what, bool ok)
+    {
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"[{(ok ? " OK " : "NON ")}] {what}"));
+        if (!ok) _failures.Add(what);
+    }
+}
