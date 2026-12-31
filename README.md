@@ -62,10 +62,10 @@ ARX REWIND n'injecte rien dans le jeu, ne lit pas sa mémoire et n'installe aucu
 Mets-le au premier plan, reviens sur le bureau, clique sur l'icône, puis **Jeux › Traiter … comme un jeu**.
 
 **Il y a un cadre jaune autour du jeu.**
-C'est Windows 10 qui l'impose aux captures. Il disparaît avec Windows 11.
+C'est Windows 10 qui l'impose aux captures. Seul Windows 11 permet de le retirer.
 
 **Je vois le son de confirmation mais aucun message à l'écran.**
-Le jeu est en plein écran exclusif. Passe-le en « plein écran fenêtré » pour voir les messages. Le clip, lui, est bien gardé.
+Le jeu est en plein écran exclusif. Passe-le en « plein écran fenêtré » pour voir les messages. Le son suffit à confirmer le clip.
 
 **F8 sert déjà dans mon jeu.**
 Change la touche dans **Raccourcis**.

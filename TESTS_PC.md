@@ -4,6 +4,19 @@ La CI vérifie ce qui peut l'être sur une machine sans carte graphique. Le rest
 
 **Durée : environ 40 minutes.** Fais au moins les tests marqués ⭐, dans l'ordre. Si l'un échoue, note son numéro et continue.
 
+## Déjà vérifié sans toi
+
+À chaque version, la CI installe l'application sur un vrai Windows, lance un faux jeu qui affiche l'heure en code-barres, simule les touches et relit les clips image par image.
+
+| Vérifié en CI | Jamais essayé |
+|---|---|
+| Installation et désinstallation silencieuses | Encodage par une carte AMD, NVIDIA ou Intel |
+| F8, Maj+F8, cinq appuis de suite : aucun clip perdu | Un vrai jeu, un anti-cheat |
+| Le clip s'arrête à moins de 150 ms de l'appui | L'impact sur les FPS |
+| Enregistrement manuel, capture d'écran | Le plein écran exclusif, un écran HDR |
+| F8 après la fermeture du jeu, changement de résolution | L'icône et le menu affichés pour de vrai |
+| RAM sous 150 Mo, sans pilote graphique | La RAM avec un pilote graphique, la mise en veille |
+
 ## À me renvoyer à la fin
 
 1. Le fichier zip : clic sur l'icône › **Aide et diagnostic › Exporter les journaux**. Il contient aussi les rapports de mesure.

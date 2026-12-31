@@ -8,7 +8,9 @@ out=artifacts/installateur
 rm -rf "$out"; mkdir -p "$out"
 
 # La version précédente sert à produire une mise à jour différentielle. Absente au premier jalon.
-vpk download github --repoUrl "$repo" --outputDir "$out" || echo "Aucune version précédente : paquet complet seulement."
+if [ -z "${SKIP_PREVIOUS:-}" ]; then
+  vpk download github --repoUrl "$repo" --outputDir "$out" || echo "Aucune version précédente : paquet complet seulement."
+fi
 
 vpk pack --packId ArxRewindApp --packVersion "$version" --packTitle "ARX REWIND" --packAuthors "ARX REWIND" \
   --packDir artifacts/app --mainExe ArxRewind.exe --icon assets/arx-rewind.ico \

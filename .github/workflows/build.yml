@@ -158,6 +158,11 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v6
         with:
+          name: application
+          path: artifacts/app
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        with:
           name: installateur
           path: artifacts/installateur
           if-no-files-found: error
@@ -190,3 +195,26 @@ jobs:
             printf '\n**Empreinte SHA-256 de l'"'"'installateur**\n\n```\n%s\n```\n' "$(cd installateur && sha256sum ARX-REWIND-Installateur.exe)"
           } > notes.md
           gh release create "v$VERSION" installateur/* --target "$GITHUB_SHA" --title "ARX REWIND $VERSION" --notes-file notes.md
+
+  mise-a-jour:
+    name: Mise à jour depuis une ancienne version
+    needs: [windows, release]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: application
+          path: artifacts/app
+      - name: Installer une version 0.0.1
+        shell: bash
+        run: |
+          dotnet tool install -g vpk --version "$VPK_VERSION"
+          SKIP_PREVIOUS=1 bash build/package.sh 0.0.1
+          artifacts/installateur/ARX-REWIND-Installateur.exe --silent
+      - name: Laisser l'application se mettre à jour
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.windows.outputs.version }}
+        run: ./tests/mise-a-jour.ps1 -Expected $env:VERSION

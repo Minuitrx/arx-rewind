@@ -75,6 +75,20 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 | Disque des clips plein | Nouvelles tentatives, puis reprise au prochain lancement |
 | Aucun jeu capturé | Son et message distincts : jamais de silence |
 
+## Mesures réelles
+
+Relevées par `ArxMesure.exe` pendant le scénario de la CI : application installée, jeu de test en 960×540, 60 images/s, buffer de 15 s sur disque, 30 s de mesure.
+
+| Valeur | Résultat |
+|---|---|
+| RAM privée (colonne « Mémoire » du Gestionnaire des tâches) | **68,5 Mo** en moyenne, 71,8 Mo au maximum |
+| RAM totale, DLL partagées comprises | 113,6 Mo en moyenne |
+| Mémoire engagée | 117,1 Mo |
+| Écart entre l'appui sur F8 et la dernière image du clip | 14 à 72 ms |
+| CPU | non représentatif : cette machine n'a pas de carte graphique, tout y est calculé par le processeur |
+
+Budget de 150 Mo : **tenu en CI, pas encore confirmé sur un PC de jeu.** Le pilote AMD, NVIDIA ou Intel charge sa propre mémoire dans l'agent, et une image en 1440p pèse plus lourd. Le test 6 de [TESTS_PC.md](TESTS_PC.md) donnera la vraie réponse.
+
 ## Vie privée
 
 - En capture d'écran entier, l'image se fige dès que le jeu n'est plus au premier plan : le bureau et les messages n'entrent pas dans le clip.
