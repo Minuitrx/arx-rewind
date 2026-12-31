@@ -69,6 +69,8 @@ internal static class Stage
     {
         var window = new MainWindow(studio);
         window.Show();
+        // Pour des captures à montrer : ARX_NETTETE=2 double la finesse sans changer la mise en page.
+        if (double.TryParse(Environment.GetEnvironmentVariable("ARX_NETTETE"), out double scale)) window.SetRenderScaling(scale);
         return window;
     }
 
