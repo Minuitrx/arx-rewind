@@ -96,7 +96,8 @@ public sealed class DiskSegmentStorage : ISegmentStorage
 
         public static DiskSegment Open(string path)
         {
-            var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            // Partage complet : Windows refuserait l'ouverture si l'ancien propriétaire tient encore le fichier.
+            var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             try
             {
                 var epoch = ReadFileHeader((offset, target) => RandomAccess.Read(handle, target, offset), out int header);

@@ -42,7 +42,7 @@ L'agent n'ouvre **jamais** un jeu en lecture mémoire, n'y charge aucune DLL et 
 |---|---|---|
 | Image | `Windows.Graphics.Capture`, fourni par Windows | Hook de `Present` |
 | Touches | `RegisterHotKey` et Raw Input | `SetWindowsHookEx` |
-| Jeu au premier plan | `SetWinEventHook` **hors contexte** | Hook en contexte |
+| Jeu au premier plan | `GetForegroundWindow`, lu une fois par seconde | `SetWinEventHook` et tout autre hook |
 | Nom du jeu | Chemin de l'exe via `PROCESS_QUERY_LIMITED_INFORMATION` | `PROCESS_VM_READ`, liste des modules |
 | Confirmation à l'écran | Fenêtre séparée, transparente aux clics | Dessin dans le jeu |
 
@@ -54,7 +54,8 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 - **La capture est tirée, pas poussée.** L'agent lit une image par battement d'horloge. Un jeu à 240 FPS ne déclenche pas 240 copies par seconde.
 - **L'image reste sur le GPU.** Le shader convertit en NV12 dans la carte graphique, l'encodeur lit directement cette texture. Seul le flux déjà compressé (2 à 5 Mo/s) passe par la RAM.
 - **Écran figé** : la cadence tombe à 2 images/s jusqu'au prochain mouvement.
-- **Mises à jour** cherchées dans un processus temporaire, jamais pendant une partie.
+- **Mises à jour** cherchées dans un processus temporaire, jamais pendant une partie. Installées seules après 3 minutes sans jeu.
+- **Interface sans framework** : icône, menu et messages utilisent directement Win32 et GDI+, déjà présents dans Windows.
 
 ## Priorité 3 : un F8 n'est jamais perdu
 
@@ -67,11 +68,19 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 | Appuis à moins d'une seconde d'écart | Fusionnés en un clip prolongé jusqu'au dernier appui |
 | Dernières images encore dans l'encodeur | La sauvegarde attend l'instant exact de l'appui |
 | Jeu fermé juste après l'action | Le buffer reste disponible 2 minutes |
+| Réglage de stockage changé juste après l'appui | L'ancien buffer reste en vie jusqu'à la fin de la sauvegarde |
 | Pilote graphique réinitialisé | La capture redémarre seule, l'ancien buffer est conservé |
 | L'agent plante pendant la sauvegarde | Demande journalisée sur disque, reprise au lancement suivant |
 | Disque du buffer plein | Bascule en RAM, avec avertissement |
 | Disque des clips plein | Nouvelles tentatives, puis reprise au prochain lancement |
 | Aucun jeu capturé | Son et message distincts : jamais de silence |
+
+## Vie privée
+
+- En capture d'écran entier, l'image se fige dès que le jeu n'est plus au premier plan : le bureau et les messages n'entrent pas dans le clip.
+- Les messages d'ARX REWIND sont exclus de la capture (`WDA_EXCLUDEFROMCAPTURE`).
+- L'export des journaux remplace le nom de l'utilisateur, celui du PC et le dossier personnel.
+- Aucune télémétrie. Seule connexion sortante : les mises à jour, sur GitHub.
 
 ## Format des segments
 

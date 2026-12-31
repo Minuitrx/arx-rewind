@@ -88,7 +88,12 @@ public class ReplayBufferTests
         for (int i = 0; i < 100; i++) segment.Append(Fake.Header(i, 2000), Fake.Payload(i));
         segment.Seal();
         string cut = folder.Sub("coupe.arxseg");
-        byte[] bytes = File.ReadAllBytes(segment.FilePath!);
+        byte[] bytes;
+        using (var source = new FileStream(segment.FilePath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            bytes = new byte[source.Length];
+            source.ReadExactly(bytes);
+        }
         File.WriteAllBytes(cut, bytes[..^700]);
 
         var reopened = DiskSegmentStorage.OpenExisting(cut);

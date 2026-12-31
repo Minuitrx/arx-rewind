@@ -51,6 +51,7 @@ jobs:
           dotnet test --project tests/Arx.Core.Tests -c Release
           dotnet test --project tests/Arx.Media.Tests -c Release
       - name: Tests du shader et des dessins
+        if: always()
         env:
           ARX_IMAGES: ${{ github.workspace }}\artifacts\images
         run: dotnet test --project tests/Arx.Windows.Tests -c Release
