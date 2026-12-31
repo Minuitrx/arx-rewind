@@ -1,3 +1,4 @@
+using Arx.Core.Config;
 using System.IO.Compression;
 using System.Text;
 using Arx.Core.Util;

@@ -1,7 +1,7 @@
-namespace Arx.Agent;
+namespace Arx.Core.Config;
 
 /// <summary>Emplacements des données. Séparés du dossier d'installation, que chaque mise à jour remplace.</summary>
-internal static class AppPaths
+public static class AppPaths
 {
     private static readonly string Root = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArxRewind");
@@ -11,6 +11,9 @@ internal static class AppPaths
     public static string Buffer => Path.Combine(Root, "tampon");
     public static string Pending => Path.Combine(Root, "attente");
     public static string RescueClips => Path.Combine(Root, "clips de secours");
+    public static string Library => Path.Combine(Root, "bibliotheque.json");
+    public static string Thumbnails => Path.Combine(Root, "miniatures");
+    public static string Work => Path.Combine(Root, "travail");
     public static string UpdateState => Path.Combine(Root, "maj.txt");
 
     public static string DefaultClips

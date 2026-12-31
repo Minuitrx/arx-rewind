@@ -1,3 +1,4 @@
+using Arx.Core.Config;
 using System.Diagnostics;
 using Arx.Core.Util;
 using Velopack;

@@ -1,0 +1,128 @@
+using System.Text;
+using Arx.Core.Library;
+using Arx.Core.Replay;
+
+namespace Arx.Core.Editing;
+
+/// <summary>Traduit un montage en graphe FFmpeg, pour l'aperçu comme pour l'export.</summary>
+public static class FilterGraph
+{
+    public sealed record Result(IReadOnlyList<string> Inputs, string Graph, bool HasVideo, bool HasAudio);
+
+    /// <param name="width">Largeur de sortie voulue ; l'aperçu travaille en petit.</param>
+    /// <param name="from">Début de lecture dans le montage, en secondes.</param>
+    public static Result Build(EditProject project, int width, int height, double fps, bool video, bool audio, double from = 0)
+    {
+        project.Validated();
+        var inputs = new List<string>();
+        var graph = new StringBuilder();
+        var joined = new StringBuilder();
+        int count = 0;
+        double at = 0;
+        foreach (var original in project.Parts)
+        {
+            double partStart = at;
+            at += original.Seconds;
+            var part = original;
+            if (from >= at - 0.001) continue;
+            if (from > partStart) part = original with { In = original.In + (from - partStart) * original.Speed };
+            if (part.Out - part.In < 0.02) continue;
+
+            inputs.AddRange(["-ss", FFmpegTool.Number(part.In), "-t", FFmpegTool.Number(part.Out - part.In), "-i", part.Path]);
+            if (video)
+            {
+                graph.Append(VideoChain(project, part, count, width, height, fps)).Append(';');
+                joined.Append($"[v{count}]");
+            }
+            if (audio)
+            {
+                graph.Append(AudioChain(project, part, count)).Append(';');
+                joined.Append($"[a{count}]");
+            }
+            count++;
+        }
+        if (count == 0) throw new ArgumentOutOfRangeException(nameof(from), "Position après la fin du montage.");
+
+        string afterJoin = project.Overlays.Count > 0 && video ? "joined" : "video";
+        graph.Append($"{joined}concat=n={count}:v={(video ? 1 : 0)}:a={(audio ? 1 : 0)}");
+        if (video) graph.Append($"[{afterJoin}]");
+        if (audio) graph.Append("[audio]");
+
+        if (video)
+        {
+            string current = afterJoin;
+            for (int i = 0; i < project.Overlays.Count; i++)
+            {
+                var overlay = project.Overlays[i];
+                string next = i == project.Overlays.Count - 1 ? "video" : $"o{i}";
+                inputs.AddRange(["-loop", "1", "-framerate", "2", "-i", overlay.Path]);
+                graph.Append($";[{count + i}:v]scale={width}:{height},format=rgba[t{i}]");
+                graph.Append($";[{current}][t{i}]overlay=shortest=1:enable='between(t,{FFmpegTool.Number(overlay.Start - from)},{FFmpegTool.Number(overlay.End - from)})'[{next}]");
+                current = next;
+            }
+        }
+        return new Result(inputs, graph.ToString(), video, audio);
+    }
+
+    private static string VideoChain(EditProject project, EditPart part, int index, int width, int height, double fps)
+    {
+        string timing = $"setpts=(PTS-STARTPTS)/{FFmpegTool.Number(part.Speed)},fps={FFmpegTool.Number(fps)}";
+        string end = $"setsar=1,format=yuv420p[v{index}]";
+        if (project.Shape == FrameShape.Original)
+            return $"[{index}:v:0]{timing},scale={width}:{height}:force_original_aspect_ratio=decrease:flags=bicubic,pad={width}:{height}:-1:-1,{end}";
+
+        if (project.Fill == FrameFill.Crop)
+        {
+            string ratio = FFmpegTool.Number((double)width / height), x = FFmpegTool.Number(Math.Clamp(project.CropX, 0, 1));
+            return $"[{index}:v:0]{timing},crop='min(iw,ih*{ratio})':'min(ih,iw/{ratio})':'(iw-ow)*{x}':'(ih-oh)/2',scale={width}:{height}:flags=bicubic,{end}";
+        }
+
+        // Le fond flou est calculé en tout petit : même résultat, bien moins de travail.
+        int smallWidth = Math.Max(2, width / 8 & ~1), smallHeight = Math.Max(2, height / 8 & ~1);
+        return $"[{index}:v:0]{timing},split[b{index}][f{index}];" +
+               $"[b{index}]scale={smallWidth}:{smallHeight}:force_original_aspect_ratio=increase,crop={smallWidth}:{smallHeight},gblur=sigma=5,scale={width}:{height}:flags=bilinear,eq=brightness=-0.12[c{index}];" +
+               $"[f{index}]scale={width}:{height}:force_original_aspect_ratio=decrease:flags=bicubic[g{index}];" +
+               $"[c{index}][g{index}]overlay=(W-w)/2:(H-h)/2,{end}";
+    }
+
+    private static string AudioChain(EditProject project, EditPart part, int index)
+    {
+        string length = FFmpegTool.Number(part.Out - part.In);
+        string end = $"aformat=sample_rates=48000:channel_layouts=stereo:sample_fmts=fltp,apad=whole_dur={length},atrim=duration={length},asetpts=PTS-STARTPTS{Tempo(part.Speed)}[a{index}]";
+        var chosen = ChooseTracks(project, part.Media);
+        if (chosen.Count == 0) return $"anullsrc=r=48000:cl=stereo,atrim=duration={length},{end}";
+        if (chosen.Count == 1) return $"[{index}:a:{chosen[0].Track.Index}]asetpts=PTS-STARTPTS,volume={FFmpegTool.Number(chosen[0].Volume)},{end}";
+        var graph = new StringBuilder();
+        var labels = new StringBuilder();
+        foreach (var (track, volume) in chosen)
+        {
+            graph.Append($"[{index}:a:{track.Index}]asetpts=PTS-STARTPTS,volume={FFmpegTool.Number(volume)}[a{index}t{track.Index}];");
+            labels.Append($"[a{index}t{track.Index}]");
+        }
+        return $"{graph}{labels}amix=inputs={chosen.Count}:normalize=0:duration=longest,alimiter=limit=0.95:level=0,{end}";
+    }
+
+    /// <summary>Le mixage d'origine si aucun volume n'a changé, sinon les pistes séparées qui restent audibles.</summary>
+    internal static List<(MediaTrack Track, double Volume)> ChooseTracks(EditProject project, MediaInfo media)
+    {
+        var separate = media.Audio.Where(t => t.Role != AudioRole.Mix).ToList();
+        var mix = media.Audio.FirstOrDefault(t => t.Role == AudioRole.Mix);
+        bool untouched = separate.All(t => Math.Abs(project.VolumeOf(t.Role) - 1) < 0.001);
+        if (mix is not null && (untouched || separate.Count == 0))
+        {
+            double volume = project.VolumeOf(AudioRole.Mix);
+            return volume > 0.001 ? [(mix, volume)] : [];
+        }
+        return [.. separate.Select(t => (t, project.VolumeOf(t.Role))).Where(p => p.Item2 > 0.001)];
+    }
+
+    private static string Tempo(double speed)
+    {
+        // atempo garde la hauteur de la voix ; ses limites imposent plusieurs étapes.
+        var text = new StringBuilder();
+        while (speed < 0.5) { text.Append(",atempo=0.5"); speed /= 0.5; }
+        while (speed > 2) { text.Append(",atempo=2"); speed /= 2; }
+        if (Math.Abs(speed - 1) > 0.0001) text.Append($",atempo={FFmpegTool.Number(speed)}");
+        return text.ToString();
+    }
+}

@@ -1,0 +1,82 @@
+using Arx.Core.Library;
+using Arx.Core.Replay;
+
+namespace Arx.Core.Editing;
+
+public enum FrameShape { Original, Vertical, Square }
+public enum FrameFill { Crop, Blur }
+
+/// <summary>Un morceau de clip gardé dans le montage.</summary>
+public sealed record EditPart
+{
+    public required string Path { get; init; }
+    public required MediaInfo Media { get; init; }
+    public required double In { get; init; }
+    public required double Out { get; init; }
+
+    /// <summary>1 : vitesse normale. 0,5 : ralenti deux fois.</summary>
+    public double Speed { get; init; } = 1;
+
+    public double Seconds => (Out - In) / Speed;
+}
+
+/// <summary>Image transparente posée sur la vidéo, de la taille de la sortie. Sert aux textes.</summary>
+public sealed record EditOverlay(string Path, double Start, double End);
+
+/// <summary>Un montage complet. L'aperçu et l'export utilisent exactement la même description.</summary>
+public sealed record EditProject
+{
+    public required IReadOnlyList<EditPart> Parts { get; init; }
+
+    /// <summary>Volume de chaque piste. 1 : inchangé, 0 : coupée.</summary>
+    public IReadOnlyDictionary<AudioRole, double> Volumes { get; init; } = new Dictionary<AudioRole, double>();
+    public FrameShape Shape { get; init; }
+    public FrameFill Fill { get; init; }
+
+    /// <summary>Position du cadre dans l'image, de 0 (gauche) à 1 (droite).</summary>
+    public double CropX { get; init; } = 0.5;
+    public IReadOnlyList<EditOverlay> Overlays { get; init; } = [];
+
+    public double Seconds => Parts.Sum(p => p.Seconds);
+
+    public double VolumeOf(AudioRole role) => Volumes.TryGetValue(role, out double volume) ? volume : 1;
+
+    public (int Width, int Height) OutputSize
+    {
+        get
+        {
+            var media = Parts[0].Media;
+            int side = Math.Min(media.Width, media.Height);
+            return Shape switch
+            {
+                FrameShape.Vertical => side >= 1000 ? (1080, 1920) : (720, 1280),
+                FrameShape.Square => side >= 1000 ? (1080, 1080) : (720, 720),
+                _ => (media.Width & ~1, media.Height & ~1),
+            };
+        }
+    }
+
+    /// <summary>
+    /// Vrai si le résultat peut être obtenu en recopiant les images telles quelles : aucune perte,
+    /// et quelques dixièmes de seconde de travail.
+    /// </summary>
+    public bool CanCopy
+    {
+        get
+        {
+            if (Parts.Count != 1 || Shape != FrameShape.Original || Overlays.Count > 0 || Parts[0].Speed != 1) return false;
+            return Volumes.All(v => Math.Abs(v.Value - 1) < 0.001 || Parts[0].Media.Audio.All(t => t.Role != v.Key));
+        }
+    }
+
+    public EditProject Validated()
+    {
+        if (Parts.Count == 0) throw new ArgumentException("Le montage est vide.");
+        foreach (var part in Parts)
+        {
+            if (!(part.Out - part.In >= 0.05)) throw new ArgumentException("Un morceau est trop court.");
+            if (part.Speed is < 0.1 or > 8) throw new ArgumentException("Vitesse hors limites.");
+        }
+        return this;
+    }
+}

@@ -61,6 +61,9 @@ public sealed record Settings
     /// <summary>Place maximale des clips, en Go. 0 : pas de limite.</summary>
     public int StorageLimitGb { get; init; }
 
+    /// <summary>Taille visée par le partage, en Mo. 10 : limite de Discord sans abonnement.</summary>
+    public int ShareTargetMb { get; init; } = 10;
+
     public bool Sound { get; init; } = true;
     public bool Overlay { get; init; } = true;
 
@@ -94,6 +97,7 @@ public sealed record Settings
             MicrophoneDevice = string.IsNullOrWhiteSpace(MicrophoneDevice) ? null : MicrophoneDevice,
             MicrophoneGainDb = double.IsFinite(MicrophoneGainDb) ? Math.Clamp(MicrophoneGainDb, -20, 30) : 0,
             PushToTalkKey = Hotkey.TryParse(PushToTalkKey, out _) ? PushToTalkKey : null,
+            ShareTargetMb = Math.Clamp(ShareTargetMb, 2, 500),
             StorageLimitGb = Math.Clamp(StorageLimitGb, 0, 100_000),
             ClipsFolder = string.IsNullOrWhiteSpace(ClipsFolder) ? null : ClipsFolder.Trim(),
             CustomGames = [.. (CustomGames ?? []).Where(g => !string.IsNullOrWhiteSpace(g?.Exe) && !string.IsNullOrWhiteSpace(g.Name))],
@@ -147,6 +151,19 @@ public sealed class SettingsStore
             Save(after);
         }
         Changed?.Invoke(before, after);
+    }
+
+    /// <summary>Relit le fichier : l'interface et l'agent sont deux programmes qui le partagent.</summary>
+    public void Reload()
+    {
+        Settings before, after;
+        lock (_gate)
+        {
+            if (!File.Exists(_path)) return;
+            before = _current;
+            after = _current = Load(_path);
+        }
+        if (after != before) Changed?.Invoke(before, after);
     }
 
     /// <summary>Crée le fichier au premier lancement, pour qu'il soit trouvable et modifiable.</summary>
