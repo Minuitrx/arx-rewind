@@ -11,7 +11,7 @@ namespace Arx.Windows.Audio;
 public sealed unsafe class AudioReader : IDisposable
 {
     private const uint Loopback = 0x00020000, EventCallback = 0x00040000, SourceQuality = 0x08000000, AutoConvert = 0x80000000;
-    private const uint FlagSilent = 2, FlagTimestampError = 4;
+    private const uint FlagGap = 1, FlagSilent = 2, FlagTimestampError = 4;
     private const int AccessDenied = unchecked((int)0x80070005);
     private ComPtr<IAudioClient> _client;
     private ComPtr<IAudioCaptureClient> _capture;
@@ -24,6 +24,9 @@ public sealed unsafe class AudioReader : IDisposable
 
     /// <summary>Identifiant du périphérique, vide pour un processus.</summary>
     public string DeviceId { get; private init; } = "";
+
+    /// <summary>Trous signalés par Windows lui-même : tampon plein ou service audio en retard.</summary>
+    public int Gaps { get; private set; }
 
     /// <summary>Son d'un programme et de ses processus enfants, et de lui seul.</summary>
     public static AudioReader OpenProcess(uint processId)
@@ -105,6 +108,7 @@ public sealed unsafe class AudioReader : IDisposable
             if (_capture.Get()->GetBuffer(&data, &frames, &flags, &position, &time).Value < 0) return false;
             if (frames > 0)
             {
+                if ((flags & FlagGap) != 0) Gaps++;
                 long? start = (flags & FlagTimestampError) != 0 ? null : AudioFormat.FramesFromTicks((long)time - originTicks);
                 timeline.Write(start, ToStereo((float*)data, (int)frames, (flags & FlagSilent) != 0));
             }

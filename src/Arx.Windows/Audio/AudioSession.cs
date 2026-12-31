@@ -108,13 +108,25 @@ internal sealed class AudioSession : IDisposable
         {
             foreach (var source in _sources)
             {
+                Report(source);
                 source.Reader?.Dispose();
-                if (source.Timeline.Breaks + source.Timeline.Corrections > 0)
-                    Log.Debug("son", $"{source.Role} : {source.Timeline.Breaks} reprises ({source.Timeline.Skipped / 48.0:+0;-0} ms au total), {source.Timeline.Corrections} corrections d'horloge, tremblement maximal {source.Timeline.WorstJitter / 48.0:0} ms");
             }
             if (priority != 0) NativeMethods.AvRevertMmThreadCharacteristics(priority);
             Win32.CoUninitialize();
         }
+    }
+
+    /// <summary>Santé d'une piste, pour comprendre à distance un son haché.</summary>
+    private static void Report(Source source)
+    {
+        var line = source.Timeline;
+        if (line.Breaks + line.Corrections == 0) return;
+        double received = 100.0 * line.Delivered / Math.Max(1, line.Delivered + Math.Max(0, line.Skipped));
+        string text = $"{Label(source.Role)} : {received:0.0} % du son reçu, {line.Breaks} reprises ({line.Skipped / 48.0:+0;-0} ms au total), {source.Reader?.Gaps ?? 0} trous signalés par Windows, " +
+                      $"{line.Corrections} corrections d'horloge, tremblement maximal {line.WorstJitter / 48.0:0} ms";
+        // Une source qui se tait par moments est normale ; de petites coupures en série ne le sont pas.
+        if (line.Breaks > 20 && received < 97) Log.Warn("son", text + ". Le son est sans doute haché.");
+        else Log.Debug("son", text);
     }
 
     private void Pump(long delay)

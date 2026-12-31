@@ -237,12 +237,12 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     {
         try
         {
-            if (file.Bytes <= _studio.Current.ShareTargetMb * 1_000_000L)
+            var media = await _studio.Tool.ProbeAsync(file.Path);
+            if (file.Bytes <= _studio.Current.ShareTargetMb * 1_000_000L && media.VideoCodec == "h264")
             {
                 await _window.CopyFileAsync(file.Path);
                 return;
             }
-            var media = await _studio.Tool.ProbeAsync(file.Path);
             await _window.CopySmallAsync(new EditProject { Parts = [new EditPart { Path = file.Path, Media = media, In = 0, Out = media.Seconds }] }, file.Name);
         }
         catch (Exception e)

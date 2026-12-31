@@ -98,13 +98,13 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 
 ## Mesures réelles
 
-Relevées par `ArxMesure.exe` pendant le scénario de la CI : application installée, jeu de test en 960×540, 60 images/s, buffer de 15 s sur disque, 30 s de mesure.
+Relevées par `ArxMesure.exe` pendant le scénario de la CI : application installée, jeu de test en 960×540, 60 images/s, quatre pistes de son, buffer de 15 s sur disque, 30 s de mesure.
 
 | Valeur | Résultat |
 |---|---|
-| RAM privée (colonne « Mémoire » du Gestionnaire des tâches) | **68,5 Mo** en moyenne, 71,8 Mo au maximum |
-| RAM totale, DLL partagées comprises | 113,6 Mo en moyenne |
-| Mémoire engagée | 117,1 Mo |
+| RAM privée de l'agent (colonne « Mémoire » du Gestionnaire des tâches) | **77,0 Mo** en moyenne, 80,9 Mo au maximum. 68,5 Mo avant l'ajout du son |
+| Mémoire engagée de l'agent | 126,7 Mo |
+| Interface ouverte | 82 Mo, fenêtre affichée en 0,2 s. Fermée : rien |
 | Écart entre l'appui sur F8 et la dernière image du clip | 14 à 72 ms |
 | CPU | non représentatif : cette machine n'a pas de carte graphique, tout y est calculé par le processeur |
 

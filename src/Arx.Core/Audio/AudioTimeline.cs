@@ -46,6 +46,9 @@ public sealed class AudioTimeline
     /// <summary>Somme des sauts, en échantillons. Positive : la source a livré moins de son que prévu.</summary>
     public long Skipped { get; private set; }
 
+    /// <summary>Échantillons reçus depuis le début.</summary>
+    public long Delivered { get; private set; }
+
     /// <summary>Plus grand tremblement absorbé, en échantillons.</summary>
     public long WorstJitter { get; private set; }
 
@@ -54,6 +57,7 @@ public sealed class AudioTimeline
     {
         int frames = samples.Length / AudioFormat.Channels;
         if (frames == 0) return;
+        Delivered += frames;
         if (_next == long.MinValue)
         {
             if (startFrame is null) return;

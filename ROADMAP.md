@@ -9,7 +9,7 @@ Légende : ✅ écrit et vérifié en CI · 🖥️ à confirmer sur PC · ⏳ p
 | **1. Socle** | Agent, capture, encodage matériel, replay buffer, F8, enregistrement manuel, captures d'écran, détection du jeu, installateur, mises à jour, mesure RAM/CPU | 🖥️ |
 | **2. Son et bibliothèque** | Pistes séparées jeu / micro / Discord, réglages micro (périphérique, vumètre, gain, réduction de bruit, push-to-talk), première interface : bibliothèque, miniatures, recherche, favoris, tags, limite de disque et purge, page de réglages | 🖥️ |
 | **3. Éditeur et partage** | Découpe sur timeline, volume par piste, fusion, texte, ralenti, recadrage 9:16, export sans ré-encodage, export sous taille cible (10 Mo), copie en un clic | 🖥️ |
-| **4. Voix** | Comparatif sherpa-onnx / Windows / Vosk mesuré, « Arx, clip ça », « clip that », phrases personnalisables, commandes avancées (durée libre, marquer, supprimer le dernier) | ⏳ |
+| **4. Voix** | Comparatif sherpa-onnx / Windows / Vosk mesuré, « Arx, clip ça », « clip that », phrases personnalisables, commandes avancées (durée libre, marquer, supprimer le dernier) | Comparatif commencé, voir [docs/VOIX.md](docs/VOIX.md). Rien de livré |
 | **5. Finitions** | Interface complète FR/EN, animations, premier lancement guidé, accessibilité | ⏳ |
 | **6. Multi-POV** | Synchronisation par horodatage puis analyse audio, écran partagé, changement de caméra, échange par fichiers | ⏳ |
 | **7. Recherche par la parole** | Transcription hors ligne après la partie, recherche au mot près, sous-titres animés | ⏳ |
@@ -17,7 +17,7 @@ Légende : ✅ écrit et vérifié en CI · 🖥️ à confirmer sur PC · ⏳ p
 | **9. Bouclier de partage** | OCR avant export (e-mails, IP, notifications, pseudos), floutage validé zone par zone | ⏳ |
 | **10. Télémétrie** | FPS et frametime via ETW / PresentMon, graphe sur la timeline | ⏳ |
 
-`DIFFERENCIATION.md` (comparaison avec Medal, Outplayed, SteelSeries Moments, NVIDIA et AMD) est écrit avant la première fonction signature, donc au début du jalon 4.
+[DIFFERENCIATION.md](DIFFERENCIATION.md) compare ces fonctions avec Medal, Outplayed, SteelSeries Moments, NVIDIA et AMD. Il propose de faire passer le bouclier de partage et la recherche par la parole avant le Multi-POV.
 
 ## Limites connues
 
