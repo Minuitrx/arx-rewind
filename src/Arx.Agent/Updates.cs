@@ -65,7 +65,12 @@ internal static class Updates
         }
     }
 
-    private static UpdateManager Manager() => new(new GithubSource(Repository, null, false));
+    private static UpdateManager Manager()
+    {
+        // Velopack refuse de travailler sans cette initialisation. Elle reste dans le processus enfant.
+        VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        return new UpdateManager(new GithubSource(Repository, null, false));
+    }
 
     /// <summary>Processus enfant : cherche, télécharge, répond sur la sortie standard.</summary>
     public static int RunCheck()

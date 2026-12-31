@@ -169,7 +169,7 @@ jobs:
 
   release:
     name: Release GitHub
-    needs: [tests-linux, tests-windows, windows]
+    needs: [tests-linux, tests-windows, windows, mise-a-jour]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -198,7 +198,7 @@ jobs:
 
   mise-a-jour:
     name: Mise à jour depuis une ancienne version
-    needs: [windows, release]
+    needs: windows
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -216,5 +216,9 @@ jobs:
       - name: Laisser l'application se mettre à jour
         shell: pwsh
         env:
-          VERSION: ${{ needs.windows.outputs.version }}
-        run: ./tests/mise-a-jour.ps1 -Expected $env:VERSION
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Le code de cette branche, déguisé en 0.0.1, doit réussir à installer la dernière version publiée.
+          $latest = gh release view --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0) { throw 'Dernière version introuvable' }
+          ./tests/mise-a-jour.ps1 -Expected $latest.TrimStart('v')
