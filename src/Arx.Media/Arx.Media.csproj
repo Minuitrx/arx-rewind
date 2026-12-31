@@ -4,6 +4,8 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Arx.Media.Tests" />
+    <InternalsVisibleTo Include="Arx.Windows.Tests" />
     <ProjectReference Include="../Arx.Core/Arx.Core.csproj" />
     <PackageReference Include="FFmpeg.AutoGen.Abstractions" />
   </ItemGroup>

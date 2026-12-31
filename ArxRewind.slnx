@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Arx.Core/Arx.Core.csproj" />
+    <Project Path="src/Arx.Media/Arx.Media.csproj" />
+    <Project Path="src/Arx.Windows/Arx.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Arx.Core.Tests/Arx.Core.Tests.csproj" />
+    <Project Path="tests/Arx.Media.Tests/Arx.Media.Tests.csproj" />
+  </Folder>
+</Solution>
