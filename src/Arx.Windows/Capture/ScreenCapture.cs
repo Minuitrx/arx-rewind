@@ -18,31 +18,58 @@ using WinRTNative = TerraFX.Interop.WinRT.WinRT;
 
 namespace Arx.Windows.Capture;
 
-/// <summary>Une image livrée par Windows. La zone utile exclut la barre de titre et les bordures.</summary>
+/// <summary>
+/// Une image livrée par Windows. La zone utile exclut la barre de titre et les bordures.
+/// L'objet Windows est appelé directement : la projection .NET créerait plusieurs objets par image.
+/// </summary>
 public sealed unsafe class CapturedFrame : IDisposable
 {
-    private readonly Direct3D11CaptureFrame _frame;
+    private static readonly Guid ClosableId = new("30D5A829-7FA4-4026-83BB-D75BAE4EA99E");
+    private const int GetSurface = 6, GetContentSize = 8, Close = 6;
+    private IUnknown* _frame;
     private ComPtr<ID3D11Texture2D> _texture;
 
-    internal CapturedFrame(Direct3D11CaptureFrame frame, PixelRect crop)
+    /// <param name="frame">Pointeur IDirect3D11CaptureFrame, dont cet objet devient propriétaire.</param>
+    internal CapturedFrame(IUnknown* frame) => _frame = frame;
+
+    public ID3D11Texture2D* Texture => _texture.Get();
+    public PixelRect Crop { get; private set; }
+
+    internal SizeInt32 ContentSize
     {
-        _frame = frame;
+        get
+        {
+            SizeInt32 size;
+            HRESULT result = ((delegate* unmanaged<IUnknown*, SizeInt32*, int>)Method(_frame, GetContentSize))(_frame, &size);
+            result.Check("Taille de l'image capturée");
+            return size;
+        }
+    }
+
+    internal void Open(PixelRect crop)
+    {
         Crop = crop;
-        var surface = ((IWinRTObject)frame.Surface).NativeObject.ThisPtr;
+        using ComPtr<IUnknown> surface = default;
+        HRESULT result = ((delegate* unmanaged<IUnknown*, IUnknown**, int>)Method(_frame, GetSurface))(_frame, surface.GetAddressOf());
+        result.Check("Surface de l'image capturée");
         using ComPtr<IDirect3DDxgiInterfaceAccess> access = default;
-        ((IUnknown*)surface)->QueryInterface(Win32.__uuidof<IDirect3DDxgiInterfaceAccess>(), (void**)access.GetAddressOf())
-            .Check("Accès à l'image capturée");
+        surface.Get()->QueryInterface(Win32.__uuidof<IDirect3DDxgiInterfaceAccess>(), (void**)access.GetAddressOf()).Check("Accès à l'image capturée");
         access.Get()->GetInterface(Win32.__uuidof<ID3D11Texture2D>(), (void**)_texture.GetAddressOf()).Check("Texture capturée");
     }
 
-    public ID3D11Texture2D* Texture => _texture.Get();
-    public PixelRect Crop { get; }
-    public long CapturedTicks => _frame.SystemRelativeTime.Ticks;
+    internal static void* Method(IUnknown* instance, int slot) => (*(void***)instance)[slot];
 
     public void Dispose()
     {
+        if (_frame == null) return;
         _texture.Dispose();
-        _frame.Dispose();
+        // Close rend tout de suite la texture à Windows, sans attendre la dernière référence.
+        using ComPtr<IUnknown> closable = default;
+        fixed (Guid* id = &ClosableId)
+            if (_frame->QueryInterface(id, (void**)closable.GetAddressOf()).Value >= 0)
+                _ = ((delegate* unmanaged<IUnknown*, int>)Method(closable.Get(), Close))(closable.Get());
+        _frame->Release();
+        _frame = null;
     }
 }
 
@@ -63,6 +90,7 @@ public sealed unsafe class ScreenCapture : IDisposable
     private readonly GraphicsCaptureItem _item;
     private readonly Direct3D11CaptureFramePool _pool;
     private readonly GraphicsCaptureSession _session;
+    private readonly nint _poolPointer; // IDirect3D11CaptureFramePool, tenu en vie par _pool
     private SizeInt32 _poolSize;
 
     public ScreenCapture(GpuDevice gpu, HWND window, HMONITOR monitor, bool wholeMonitor, bool hdr, bool cursor, int fps)
@@ -75,6 +103,7 @@ public sealed unsafe class ScreenCapture : IDisposable
         _poolSize = _item.Size;
         if (_poolSize.Width <= 0 || _poolSize.Height <= 0) throw new InvalidOperationException("La fenêtre à capturer est vide.");
         _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_device, _format, PoolSize, _poolSize);
+        _poolPointer = ((IWinRTObject)_pool).NativeObject.ThisPtr;
         _session = _pool.CreateCaptureSession(_item);
         Configure(cursor, fps);
         _session.StartCapture();
@@ -144,8 +173,8 @@ public sealed unsafe class ScreenCapture : IDisposable
     /// <summary>L'image la plus récente depuis le dernier appel, ou nul si rien n'a changé.</summary>
     public CapturedFrame? TryGetLatest()
     {
-        Direct3D11CaptureFrame? latest = null;
-        while (_pool.TryGetNextFrame() is { } next)
+        CapturedFrame? latest = null;
+        while (NextFrame() is { } next)
         {
             latest?.Dispose();
             latest = next;
@@ -155,8 +184,18 @@ public sealed unsafe class ScreenCapture : IDisposable
         var content = latest.ContentSize;
         int width = Math.Min(content.Width, _poolSize.Width), height = Math.Min(content.Height, _poolSize.Height);
         CapturedFrame? frame = null;
-        if (width > 0 && height > 0) frame = new CapturedFrame(latest, UsefulArea(width, height));
-        else latest.Dispose();
+        try
+        {
+            if (width > 0 && height > 0)
+            {
+                latest.Open(UsefulArea(width, height));
+                frame = latest;
+            }
+        }
+        finally
+        {
+            if (frame is null) latest.Dispose();
+        }
 
         if (content.Width > 0 && content.Height > 0 && (content.Width != _poolSize.Width || content.Height != _poolSize.Height))
         {
@@ -164,6 +203,15 @@ public sealed unsafe class ScreenCapture : IDisposable
             _pool.Recreate(_device, _format, PoolSize, content);
         }
         return frame;
+    }
+
+    private CapturedFrame? NextFrame()
+    {
+        const int tryGetNextFrame = 7;
+        IUnknown* frame = null, pool = (IUnknown*)_poolPointer;
+        HRESULT result = ((delegate* unmanaged<IUnknown*, IUnknown**, int>)CapturedFrame.Method(pool, tryGetNextFrame))(pool, &frame);
+        result.Check("Lecture d'une image capturée");
+        return frame == null ? null : new CapturedFrame(frame);
     }
 
     private PixelRect UsefulArea(int width, int height)

@@ -29,6 +29,13 @@ public static unsafe class FFmpegLibrary
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, nint> Handles = [];
     private static bool _initialized;
+    private static volatile bool s_probing;
+
+    /// <summary>
+    /// Vrai pendant l'essai d'un encodeur. Son absence est une situation normale : FFmpeg la signale
+    /// comme une erreur, le journal la garde en simple détail.
+    /// </summary>
+    internal static bool Probing { get => s_probing; set => s_probing = value; }
 
     /// <summary>Fichiers à livrer avec l'application.</summary>
     public static IReadOnlyCollection<string> WindowsFiles => WindowsNames.Values;
@@ -84,7 +91,8 @@ public static unsafe class FFmpegLibrary
             if (length <= 0) return;
             string text = Encoding.UTF8.GetString(line, Math.Min(length, size - 1)).Trim();
             if (text.Length == 0) return;
-            if (level <= LogError) Log.Error("ffmpeg", text);
+            if (s_probing) Log.Debug("ffmpeg", text);
+            else if (level <= LogError) Log.Error("ffmpeg", text);
             else Log.Warn("ffmpeg", text);
         }
         catch

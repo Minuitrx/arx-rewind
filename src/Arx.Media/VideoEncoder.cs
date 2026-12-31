@@ -78,6 +78,7 @@ public sealed unsafe class VideoEncoder : IDisposable
     public static VideoEncoder Open(EncoderCandidate candidate, EncoderSettings settings, nint d3d11Device, EncodedPacketHandler output)
     {
         var encoder = new VideoEncoder(candidate, settings, output);
+        FFmpegLibrary.Probing = true;
         try
         {
             encoder.Initialize(d3d11Device);
@@ -87,6 +88,10 @@ public sealed unsafe class VideoEncoder : IDisposable
         {
             encoder.Dispose();
             throw;
+        }
+        finally
+        {
+            FFmpegLibrary.Probing = false;
         }
     }
 

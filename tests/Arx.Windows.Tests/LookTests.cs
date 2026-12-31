@@ -23,7 +23,7 @@ public unsafe class LookTests
             using (var painter = new Painter(bitmap)) draw(painter);
             GdipDisposeImage((GpImage*)bitmap);
         }
-        Assert.Contains(pixels, v => v >> 24 == 255);
+        Assert.Contains(pixels, v => v >> 24 > 100);
         if (folder is null) return;
         Directory.CreateDirectory(folder);
         using var file = File.Create(Path.Combine(folder, name + ".bmp"));

@@ -11,7 +11,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Description>ARX REWIND</Description>
     <OptimizationPreference>Size</OptimizationPreference>
-    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- Avec ce mode, .NET ramasse ses objets par lots de 6 Mo au plus, au lieu d'attendre la taille du cache du processeur. -->
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <UseSystemResourceKeys>false</UseSystemResourceKeys>
     <EventSourceSupport>false</EventSourceSupport>
     <StackTraceSupport>true</StackTraceSupport>

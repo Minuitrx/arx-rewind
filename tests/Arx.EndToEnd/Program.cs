@@ -27,6 +27,16 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
     {
         Win32.timeBeginPeriod(1);
         Directory.CreateDirectory(output);
+        FirstPass();
+        MonitorPass();
+        Console.WriteLine();
+        Console.WriteLine(_failures.Count == 0 ? "SCÉNARIO RÉUSSI" : $"{_failures.Count} ÉCHEC(S) :\n  - " + string.Join("\n  - ", _failures));
+        return _failures.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>Usage courant : fenêtre du jeu, tampon sur disque.</summary>
+    private void FirstPass()
+    {
         if (Directory.Exists(Data)) throw new InvalidOperationException($"{Data} existe déjà : ce test ne tourne que sur une machine neuve.");
         new SettingsStore(Path.Combine(Data, "reglages.json")).Update(s => s with
         {
@@ -55,25 +65,72 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
             Recording();
             Screenshot();
             Measure();
+            Resize(game);
             AfterGameClosed(game);
         }
         finally
         {
             if (game is { HasExited: false }) game.Kill();
             game?.Dispose();
-            using var quit = Process.Start(new ProcessStartInfo(Agent, "--quitter") { UseShellExecute = false })!;
-            quit.WaitForExit(10_000);
-            Check("L'agent se ferme proprement", agent.WaitForExit(30_000) && agent.ExitCode == 0);
-            if (!agent.HasExited) agent.Kill();
-            CopyLogs();
+            Quit(agent);
         }
         string log = ReadLog();
         Check("Aucune erreur dans le journal", !log.Contains(" ERREUR "));
         Check("Aucun segment oublié sur le disque", Directory.GetFiles(Path.Combine(Data, "tampon")).Length == 0);
+    }
 
+    private void Quit(Process agent)
+    {
+        using var quit = Process.Start(new ProcessStartInfo(Agent, "--quitter") { UseShellExecute = false })!;
+        quit.WaitForExit(10_000);
+        Check("L'agent se ferme proprement", agent.WaitForExit(30_000) && agent.ExitCode == 0);
+        if (!agent.HasExited) agent.Kill();
+        CopyLogs();
+    }
+
+    /// <summary>Voie de secours des jeux en plein écran exclusif : écran entier, ici avec le tampon en mémoire.</summary>
+    private void MonitorPass()
+    {
         Console.WriteLine();
-        Console.WriteLine(_failures.Count == 0 ? "SCÉNARIO RÉUSSI" : $"{_failures.Count} ÉCHEC(S) :\n  - " + string.Join("\n  - ", _failures));
-        return _failures.Count == 0 ? 0 : 1;
+        Console.WriteLine("Seconde passe : écran entier, tampon en mémoire");
+        new SettingsStore(Path.Combine(Data, "reglages.json")).Update(s => s with { Target = CaptureTarget.Monitor, BufferMode = BufferMode.Memory });
+        using var agent = Process.Start(new ProcessStartInfo(Agent, "--demarrage") { UseShellExecute = false })!;
+        using var game = Process.Start(new ProcessStartInfo(gameExe) { UseShellExecute = false })!;
+        try
+        {
+            WaitForLog("15 s sur mémoire vive", 20);
+            Thread.Sleep(10_000);
+            var before = Files();
+            Press(F8);
+            string[] created = WaitForFiles(before, 1, 15);
+            Check("Écran entier : un clip", created.Length == 1);
+            if (created.Length == 0) return;
+            string[] facts = Tool("ffprobe", "-v", "error", "-show_entries", "stream=width,height:format=duration", "-of", "csv=p=0", created[0])
+                .Split([',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+            Check($"Écran entier : taille de l'écran ({string.Join(" ", facts)})", facts is ["1024", "768", _]);
+            Check("Écran entier : durée plausible", facts.Length == 3 && double.Parse(facts[2], CultureInfo.InvariantCulture) is > 5 and < 17.7);
+        }
+        finally
+        {
+            game.Kill();
+            Quit(agent);
+        }
+        Check("Aucune erreur dans le journal après les deux passes", !ReadLog().Contains(" ERREUR "));
+    }
+
+    /// <summary>Le jeu change de résolution en cours de partie : la vidéo suit, sans bandes noires.</summary>
+    private void Resize(Process game)
+    {
+        game.Refresh();
+        var window = (HWND)(void*)game.MainWindowHandle;
+        RECT area;
+        Win32.GetWindowRect(window, &area);
+        Win32.SetWindowPos(window, HWND.NULL, 0, 0, area.right - area.left, area.bottom - area.top + 60, SWP.SWP_NOMOVE | SWP.SWP_NOZORDER);
+        Thread.Sleep((BufferSeconds + 9) * 1000);
+        SingleClip("Après un changement de résolution", F8);
+        string last = Files().OrderBy(File.GetCreationTimeUtc).Last();
+        string size = Tool("ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", last).Trim();
+        Check($"Après un changement de résolution : nouvelle taille ({size})", size == "960,600");
     }
 
     private void SingleClip(string name, int key, params int[] modifiers)
@@ -182,7 +239,9 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
     /// <summary>Décode le fichier et lit le code-barres de chaque image.</summary>
     private List<long> ReadTimes(string file)
     {
-        const int width = 240, bits = 24, block = 10, height = 135;
+        const int width = 240, bits = 24, block = 10;
+        string[] size = Tool("ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", file).Trim().Split(',');
+        int height = size.Length < 2 ? 135 : int.Parse(size[1], CultureInfo.InvariantCulture) * width / int.Parse(size[0], CultureInfo.InvariantCulture);
         string raw = Path.Combine(output, "decode.gray");
         Tool("ffmpeg", "-v", "error", "-y", "-i", file, "-fps_mode", "passthrough", "-vf", $"scale={width}:{height}:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", raw);
         var times = new List<long>();
