@@ -41,7 +41,7 @@ public sealed class Exporter(FFmpegTool tool)
                 long bytes = new FileInfo(temporary).Length;
                 if (settings.MaxBytes is null || bytes <= settings.MaxBytes)
                 {
-                    File.Move(temporary, target, overwrite: true);
+                    await PatientlyAsync(() => File.Move(temporary, target, overwrite: true));
                     progress?.Report(1);
                     var media = project.Parts[0].Media;
                     return new ExportResult(target, bytes, true, "", media.Width, media.Height, TimeSpan.FromTicks(Clock.Now - started));
@@ -60,14 +60,38 @@ public sealed class Exporter(FFmpegTool tool)
                     plan = plan with { Bitrate = (int)(plan.Bitrate * (double)limit / bytes * 0.94) };
                     continue;
                 }
-                File.Move(temporary, target, overwrite: true);
+                await PatientlyAsync(() => File.Move(temporary, target, overwrite: true));
                 progress?.Report(1);
                 return new ExportResult(target, bytes, false, encoder, plan.Width, plan.Height, TimeSpan.FromTicks(Clock.Now - started));
             }
         }
         finally
         {
-            if (File.Exists(temporary)) File.Delete(temporary);
+            try
+            {
+                if (File.Exists(temporary)) await PatientlyAsync(() => File.Delete(temporary));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn("export", $"Fichier de travail non supprimé : {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>Sous Windows, un antivirus garde souvent un fichier neuf ouvert un instant de plus.</summary>
+    private static async Task PatientlyAsync(Action action)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                action();
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 25)
+            {
+                await Task.Delay(100);
+            }
         }
     }
 

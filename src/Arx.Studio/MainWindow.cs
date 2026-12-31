@@ -4,6 +4,7 @@ using Arx.Core.Util;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
@@ -39,6 +40,8 @@ internal sealed class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ExtendClientAreaToDecorationsHint = true;
         ExtendClientAreaTitleBarHeightHint = 44;
+        // Le nom est déjà dessiné avec l'orbite, et le plein écran ne sert pas ici.
+        WindowDrawnDecorations.SetTitleBarDecorations(this, TitleBarDecorations.MinimizeButton | TitleBarDecorations.MaximizeButton | TitleBarDecorations.CloseButton);
         using (var icon = AssetLoader.Open(new Uri("avares://ArxRewind.App/Assets/arx-rewind.ico"))) Icon = new WindowIcon(icon);
 
         var brand = Look.Row(9, new OrbitMark { Width = 24, Height = 24 }, new TextBlock { Text = "ARX REWIND", FontSize = 12, FontWeight = FontWeight.SemiBold, LetterSpacing = 2.4, Foreground = Look.Ink, VerticalAlignment = VerticalAlignment.Center });

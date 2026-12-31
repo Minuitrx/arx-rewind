@@ -4,9 +4,9 @@
 
 ---
 
-ARX REWIND garde en permanence les dernières secondes de ton jeu. Quand il se passe quelque chose, **F8** en fait un clip. Il tourne près de l'horloge, sans fenêtre, sans compte, sans publicité.
+ARX REWIND garde en permanence les dernières secondes de ton jeu. Quand il se passe quelque chose, **F8** en fait un clip. Il attend près de l'horloge, sans compte et sans publicité. Sa fenêtre ne s'ouvre que si tu la demandes.
 
-> **Version de test.** Les clips n'ont pas encore de son : il arrive dans la prochaine version. [Ce qui est prévu](ROADMAP.md).
+> **Version de test.** Elle est vérifiée automatiquement sous Windows, mais pas encore sur un vrai PC de jeu. [Ce qui reste à vérifier](TESTS_PC.md) · [Ce qui est prévu](ROADMAP.md)
 
 ## Installer
 
@@ -40,9 +40,23 @@ Si l'empreinte est différente, ou si le fichier vient d'ailleurs que de cette p
 | **Alt + F9** | Démarre ou arrête un enregistrement |
 | **Alt + F10** | Capture d'écran |
 
-Tout se règle avec un clic sur l'icône : touches, durée (15 s à 10 min), qualité, dossier, langue.
+**Clic gauche** sur l'icône : la fenêtre, avec tes clips, l'éditeur et tous les réglages. **Clic droit** : un menu rapide.
 
 Les clips sont dans **Vidéos › ARX REWIND**, un dossier par jeu.
+
+### Couper et envoyer sur Discord
+
+1. Clique sur un clip, puis tire les deux poignées blanches.
+2. **Copier en moins de 10 Mo**.
+3. **Ctrl + V** dans la conversation.
+
+**Exporter** garde le montage dans ta bibliothèque. Une simple coupe ne perd aucune qualité. Un texte, un ralenti ou un format 9:16 demande un ré-encodage.
+
+### Le son
+
+Le jeu, ton micro et Discord ont chacun leur piste. Tu peux donc couper ta voix après coup. Tout se règle dans **Réglages › Son**.
+
+**Discord enregistre la voix des autres dans tes clips.** Préviens-les, ou désactive cette piste.
 
 L'icône change selon l'état :
 
@@ -59,7 +73,7 @@ L'icône change selon l'état :
 ARX REWIND n'injecte rien dans le jeu, ne lit pas sa mémoire et n'installe aucun pilote. L'image vient de la fonction de capture officielle de Windows. C'est la méthode la plus prudente possible, mais aucun éditeur d'anti-cheat ne donne de garantie écrite pour ce type d'outil. Je n'en promets donc pas.
 
 **Mon jeu n'est pas détecté.**
-Mets-le au premier plan, reviens sur le bureau, clique sur l'icône, puis **Jeux › Traiter … comme un jeu**.
+Mets-le au premier plan, reviens sur le bureau, clic droit sur l'icône, puis **Jeux › Traiter … comme un jeu**.
 
 **Il y a un cadre jaune autour du jeu.**
 C'est Windows 10 qui l'impose aux captures. Seul Windows 11 permet de le retirer.
@@ -68,13 +82,13 @@ C'est Windows 10 qui l'impose aux captures. Seul Windows 11 permet de le retirer
 Le jeu est en plein écran exclusif. Passe-le en « plein écran fenêtré » pour voir les messages. Le son suffit à confirmer le clip.
 
 **F8 sert déjà dans mon jeu.**
-Change la touche dans **Raccourcis**.
+Change la touche dans **Réglages › Clips**.
 
-**Mes clips ou mon écran sont-ils envoyés quelque part ?**
-Non. La seule connexion sert à chercher les mises à jour sur GitHub, et elle se désactive dans **Général**.
+**Mes clips, mon écran ou mon micro sont-ils envoyés quelque part ?**
+Non. Tout reste sur ton PC. La seule connexion sert à chercher les mises à jour sur GitHub, et elle se désactive dans **Général**.
 
 **Ça ne marche pas.**
-Clique sur l'icône, puis **Aide et diagnostic › Exporter les journaux**, et envoie-moi le fichier zip créé sur ton bureau. Ton nom d'utilisateur Windows en est retiré.
+Clic droit sur l'icône, puis **Aide et diagnostic › Exporter les journaux**, et envoie-moi le fichier zip créé sur ton bureau. Ton nom d'utilisateur Windows en est retiré.
 
 **Désinstaller.**
 Paramètres Windows › Applications › ARX REWIND. Tes clips restent. Pour effacer aussi les réglages, supprime le dossier `%LocalAppData%\ArxRewind`.

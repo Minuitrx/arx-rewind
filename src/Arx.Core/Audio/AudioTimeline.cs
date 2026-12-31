@@ -43,6 +43,9 @@ public sealed class AudioTimeline
     public long Corrections { get; private set; }
     public long Breaks { get; private set; }
 
+    /// <summary>Somme des sauts, en échantillons. Positive : la source a livré moins de son que prévu.</summary>
+    public long Skipped { get; private set; }
+
     /// <summary>Plus grand tremblement absorbé, en échantillons.</summary>
     public long WorstJitter { get; private set; }
 
@@ -64,6 +67,7 @@ public sealed class AudioTimeline
             _error += (gap - _error) * 0.05;
             if (Math.Abs(gap) > SureBreakFrames || (Math.Abs(_error) > BreakFrames && Math.Abs(gap) > BreakFrames))
             {
+                Skipped += gap;
                 _next = start;
                 _error = 0;
                 Breaks++;

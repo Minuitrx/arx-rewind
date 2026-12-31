@@ -20,7 +20,7 @@ internal sealed class UiText(bool french)
     public string NoResult => T("Rien ne correspond à cette recherche.", "Nothing matches this search.");
     public string Today => T("Aujourd'hui", "Today");
     public string Yesterday => T("Hier", "Yesterday");
-    public string Size(long bytes) => bytes >= 1L << 30 ? T($"{bytes / 1073741824.0:0.0} Go", $"{bytes / 1073741824.0:0.0} GB") : T($"{bytes / 1048576.0:0} Mo", $"{bytes / 1048576.0:0} MB");
+    public string Size(long bytes) => bytes < 1L << 20 ? T($"{(bytes + 1023) / 1024} Ko", $"{(bytes + 1023) / 1024} KB") : bytes >= 1L << 30 ? T($"{bytes / 1073741824.0:0.0} Go", $"{bytes / 1073741824.0:0.0} GB") : T($"{bytes / 1048576.0:0} Mo", $"{bytes / 1048576.0:0} MB");
 
     private static readonly string[] MonthsFr = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
     private static readonly string[] MonthsEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

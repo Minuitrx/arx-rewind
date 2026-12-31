@@ -110,7 +110,7 @@ internal sealed class AudioSession : IDisposable
             {
                 source.Reader?.Dispose();
                 if (source.Timeline.Breaks + source.Timeline.Corrections > 0)
-                    Log.Debug("son", $"{source.Role} : {source.Timeline.Breaks} reprises, {source.Timeline.Corrections} corrections d'horloge, tremblement maximal {source.Timeline.WorstJitter / 48.0:0} ms");
+                    Log.Debug("son", $"{source.Role} : {source.Timeline.Breaks} reprises ({source.Timeline.Skipped / 48.0:+0;-0} ms au total), {source.Timeline.Corrections} corrections d'horloge, tremblement maximal {source.Timeline.WorstJitter / 48.0:0} ms");
             }
             if (priority != 0) NativeMethods.AvRevertMmThreadCharacteristics(priority);
             Win32.CoUninitialize();

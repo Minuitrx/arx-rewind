@@ -1,90 +1,112 @@
-# Tests à faire sur ton PC · jalon 1
+# Tests à faire sur un vrai PC · version 0.2.0
 
-La CI vérifie ce qui peut l'être sur une machine sans carte graphique. Le reste demande un vrai PC de jeu : c'est cette liste.
+La CI vérifie ce qui peut l'être sur une machine sans carte graphique ni carte son. Le reste demande un vrai PC de jeu : c'est cette liste.
 
-**Durée : environ 40 minutes.** Fais au moins les tests marqués ⭐, dans l'ordre. Si l'un échoue, note son numéro et continue.
+- **Partie A, 30 minutes** : à faire sur n'importe quel PC, par exemple celui d'un ami.
+- **Partie B** : à faire sur ton PC, quand tu y seras.
 
-## Déjà vérifié sans toi
+Si un test échoue, note son numéro et continue.
 
-À chaque version, la CI installe l'application sur un vrai Windows, lance un faux jeu qui affiche l'heure en code-barres, simule les touches et relit les clips image par image.
+## Ce qui est déjà vérifié, et ce qui ne l'est pas
 
-| Vérifié en CI | Jamais essayé |
+| Vérifié automatiquement | Jamais essayé |
 |---|---|
 | Installation et désinstallation silencieuses | Encodage par une carte AMD, NVIDIA ou Intel |
-| F8, Maj+F8, cinq appuis de suite : aucun clip perdu | Un vrai jeu, un anti-cheat |
-| Le clip s'arrête à moins de 150 ms de l'appui | L'impact sur les FPS |
-| Enregistrement manuel, capture d'écran | Le plein écran exclusif, un écran HDR |
-| F8 après la fermeture du jeu, changement de résolution | L'icône et le menu affichés pour de vrai |
-| RAM sous 150 Mo, sans pilote graphique | La RAM avec un pilote graphique, la mise en veille |
+| F8, Maj+F8, cinq appuis de suite : aucun clip perdu | Un vrai jeu, un anti-cheat, l'impact sur les FPS |
+| Le clip s'arrête à moins de 150 ms de l'appui | Le plein écran exclusif, un écran HDR |
+| Les quatre pistes de son existent dans le clip | **Leur contenu : son du jeu, micro et Discord réels** |
+| Le son calculé reste calé sur l'image, coupe comprise | Le décalage réel entre l'image et le son |
+| Bibliothèque, recherche, favoris, purge | Le vumètre et la réduction de bruit avec un vrai micro |
+| Découpe, volumes, ralenti, texte, 9:16, fusion, taille cible | L'export par la carte graphique, sa vitesse |
+| | Le son de l'aperçu, le collage dans Discord |
+| RAM de l'agent sous 150 Mo, sans pilote graphique | La même RAM avec un pilote graphique |
 
-## À me renvoyer à la fin
+## À me renvoyer
 
-1. Le fichier zip : clic sur l'icône › **Aide et diagnostic › Exporter les journaux**. Il contient aussi les rapports de mesure.
+1. Le fichier zip : clic droit sur l'icône › **Aide et diagnostic › Exporter les journaux**.
 2. Les numéros des tests ratés, avec une phrase sur ce que tu as vu.
-3. Les chiffres du test 7 (FPS avec et sans ARX REWIND).
+3. La carte graphique du PC utilisé.
 
 ---
 
-## 1. Installation ⭐
+# Partie A · 30 minutes, sur n'importe quel PC
+
+## 1. Installer
 
 1. Télécharge `ARX-REWIND-Installateur.exe` depuis [Releases](https://github.com/Minuitrx/arx-rewind/releases/latest) et lance-le.
 2. Écran bleu : **Informations complémentaires** › **Exécuter quand même**.
 
 - [ ] Aucune demande de droits administrateur
-- [ ] Une orbite grise apparaît près de l'horloge, nette, pas floue
-- [ ] Un message « ARX REWIND est prêt » s'affiche en haut à droite, puis disparaît
-- [ ] Un clic sur l'icône ouvre le menu
+- [ ] Une orbite apparaît près de l'horloge et la fenêtre ARX REWIND s'ouvre
+- [ ] Les textes sont nets, rien ne dépasse
+- [ ] Fermer la fenêtre laisse l'icône en place. Un clic gauche la rouvre, un clic droit ouvre le menu
 
-## 2. Premier clip ⭐
+## 2. Préparer le son
 
-Ferme Medal et les autres logiciels de capture pour ce test. Lance un jeu en **plein écran fenêtré**.
+Dans **Réglages › Son** :
 
-- [ ] Le message « Prêt · F8 pour garder un moment » apparaît en quelques secondes
-- [ ] L'icône a maintenant un point orange
-- [ ] **Aucun** message « Encodage par le processeur » : la RX 6800 est utilisée
-- [ ] Après 40 s de jeu, F8 : un son court tout de suite, puis « Clip enregistré »
-- [ ] Le clip est dans **Vidéos › ARX REWIND › (nom du jeu)** et le nom du jeu est juste
-- [ ] La vidéo est fluide, nette, avec de bonnes couleurs
-- [ ] Elle se termine à l'instant où tu as appuyé, à une fraction de seconde près
-- [ ] Elle n'a pas de son : c'est normal à ce jalon
+- [ ] Le bon micro est dans la liste. **Tester le micro** : la ligne bouge quand tu parles
+- [ ] Le volume du micro change bien le niveau affiché
 
-## 3. F8 ne se perd jamais ⭐
+## 3. Premier clip
+
+Ferme Medal et les autres logiciels de capture. Rejoins un salon vocal Discord avec quelqu'un, **préviens-le que sa voix est enregistrée**, puis lance un jeu en **plein écran fenêtré**.
+
+- [ ] Le message « Prêt · F8 pour garder un moment » apparaît
+- [ ] **Aucun** message « Encodage par le processeur »
+- [ ] Parle, fais parler l'autre, joue 40 s, puis F8 : un son court, puis « Clip enregistré »
+- [ ] Le clip apparaît dans la bibliothèque, dans le bon jeu
+- [ ] L'image est fluide, avec de bonnes couleurs
+
+## 4. Le son du clip
+
+Ouvre le clip dans ARX REWIND et lance la lecture (**Espace**).
+
+- [ ] On entend le jeu, ta voix et celle de l'autre
+- [ ] Un bruit visible, par exemple un tir, tombe en même temps que l'image
+- [ ] Aucun craquement ni trou
+- [ ] Mets **Micro** à zéro : ta voix disparaît, le reste continue. Même essai avec **Discord**
+- [ ] Musique ouverte dans un navigateur pendant le jeu : elle n'est **pas** dans le clip
+
+## 5. Monter et partager
+
+- [ ] Tire les deux poignées blanches : l'image suit
+- [ ] **Exporter** sans rien changer d'autre : « Exporté sans perte », en quelques secondes au plus
+- [ ] **9:16**, **Fond flou**, un texte, vitesse **×½** : l'aperçu montre le résultat, et l'export lui ressemble
+- [ ] **Copier en moins de 10 Mo**, puis Ctrl+V dans Discord : la vidéo part et se lit dans la conversation
+
+## 6. F8 ne se perd jamais
 
 - [ ] F8 en courant (Maj enfoncée), puis accroupi (Ctrl enfoncé) : un clip à chaque fois
 - [ ] Cinq F8 espacés de 2 s : cinq clips
-- [ ] Deux F8 très rapprochés (moins d'une seconde) : un seul clip, c'est voulu
 - [ ] Quitte le jeu, puis F8 dans les 30 s : le clip est gardé
-- [ ] F8 sur le bureau, plus de 2 minutes après : son différent et message « Rien à garder »
-- [ ] Relance Medal, puis F8 en jeu : ARX REWIND fait quand même son clip
 
-## 4. Anti-cheat ⭐
+## 7. RAM et processeur
 
-Commence par un jeu ou un compte auquel tu tiens le moins.
-
-- [ ] Avec Vanguard (Valorant) : le jeu se lance, aucune alerte, une partie complète sans coupure
-- [ ] F8 y fonctionne et l'image du clip n'est pas noire
-- [ ] Même chose avec un jeu protégé par Easy Anti-Cheat ou BattlEye, si tu en as un
-
-## 5. Modes d'affichage
-
-- [ ] **Plein écran exclusif** : F8 fait un clip avec la bonne image. Le message peut rester invisible, le son suffit
-- [ ] **Alt+Tab** pendant une partie : au retour, le clip suivant fonctionne
-- [ ] Jeu en **fenêtre** : le clip ne montre ni la barre de titre ni le bureau
-- [ ] Change la résolution dans le jeu : le clip suivant est correct
-- [ ] Si ton écran est en **HDR** : les couleurs du clip ne sont ni délavées ni brûlées
-
-## 6. RAM et processeur ⭐
-
-En partie, clic sur l'icône › **Aide et diagnostic › Mesurer RAM et CPU**. Reviens dans le jeu et joue une minute.
+En partie, clic droit sur l'icône › **Aide et diagnostic › Mesurer RAM et CPU**. Reviens dans le jeu et joue une minute.
 
 - [ ] Le rapport affiche « Budget de 150 Mo **TENU** »
 - [ ] Note : RAM privée maximum ______ Mo, CPU moyen ______ %, encodeur ______ %
 
-La mesure de la CI est faite sans pilote AMD. **Ce test est donc le seul qui dit si le budget est tenu.**
+**Ce test est le seul qui dit si le budget est tenu** : la CI mesure sans pilote graphique.
 
-## 7. Impact sur les FPS ⭐
+Exporte les journaux maintenant, avant de quitter le PC de ton ami.
 
-Prends une scène répétable : un benchmark intégré, ou le même endroit sans bouger. Utilise le compteur de l'overlay AMD (Alt+R).
+---
+
+# Partie B · sur ton PC
+
+## 8. Anti-cheat
+
+Commence par le jeu ou le compte auquel tu tiens le moins.
+
+- [ ] Avec Vanguard (Valorant) : le jeu se lance, aucune alerte, une partie complète sans coupure
+- [ ] F8 y fonctionne, l'image du clip n'est pas noire et le son du jeu est là
+- [ ] Même chose avec Easy Anti-Cheat ou BattlEye, si tu en as un
+
+## 9. Impact sur les FPS
+
+Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
 | | FPS moyen | 1 % bas |
 |---|---|---|
@@ -93,26 +115,28 @@ Prends une scène répétable : un benchmark intégré, ou le même endroit sans
 
 - [ ] Aucune saccade nouvelle quand tu appuies sur F8
 
-## 8. Autres actions
+## 10. Affichage
 
-- [ ] **Alt+F9** : l'icône change, l'enregistrement démarre. Encore **Alt+F9** : fichier de la bonne durée
-- [ ] **Alt+F10** : une image PNG à la taille du jeu
-- [ ] **Raccourcis › Touche de clip** : choisis une autre touche, elle marche tout de suite, et l'ancienne ne fait plus rien
-- [ ] **Durée des clips › 2 min** : après 2 minutes de jeu, le clip dure bien 2 minutes
-- [ ] **Général › Changer le dossier des clips** : le clip suivant va au bon endroit
-- [ ] **Général › Langue › English** : le menu passe en anglais
+- [ ] **Plein écran exclusif** : F8 fait un clip avec la bonne image
+- [ ] **Alt+Tab** pendant une partie : au retour, le clip suivant fonctionne
+- [ ] Jeu en **fenêtre** : ni la barre de titre ni le bureau dans le clip
+- [ ] Écran en **HDR** : couleurs ni délavées ni brûlées
 
-## 9. Longue durée ⭐
+## 11. Son, cas particuliers
 
-- [ ] Une session de 2 h ou plus : F8 fonctionne encore à la fin
-- [ ] Relance la mesure du test 6 : la RAM n'a pas grimpé
-- [ ] Mets le PC en veille avec le jeu ouvert, réveille-le, joue 1 minute, F8 : clip correct
-- [ ] Redémarre le PC : l'icône revient toute seule
+- [ ] Branche ou débranche le casque en pleine partie : le clip suivant a du son
+- [ ] Lance Discord **après** le jeu : sa piste se remplit en quelques secondes
+- [ ] **Appuyer pour parler** : ta voix n'est là que touche enfoncée, début du mot compris
+- [ ] **Réduction de bruit** : le souffle baisse, ta voix reste naturelle
 
-## 10. Chez un ami
+## 12. Bibliothèque
 
-Utile avec une carte **NVIDIA** ou **Intel** : je n'ai aucun moyen de les tester.
+- [ ] Passe la souris sur une vignette : le clip défile
+- [ ] Favori, titre et tags sont encore là après avoir fermé la fenêtre
+- [ ] Supprimer envoie bien le fichier à la corbeille
 
-- [ ] Tests 1 et 2. Pas de message « Encodage par le processeur »
-- [ ] Son zip de journaux
+## 13. Longue durée
 
+- [ ] Session de 2 h ou plus : F8 marche encore, son toujours calé, RAM stable
+- [ ] Mise en veille avec le jeu ouvert, réveil, 1 minute de jeu, F8 : clip correct
+- [ ] Redémarre le PC : l'icône revient seule, sans ouvrir la fenêtre

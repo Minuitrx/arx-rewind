@@ -15,11 +15,14 @@
 │  Fil « clips » ◄──────────── segments (disque ou RAM) ────────           │
 │  attend l'instant de F8, assemble le MP4 sans ré-encoder                 │
 └──────────────────────────────────────────────────────────────────────────┘
-        ▲ jalon 2 : canal local, puis lancement à la demande
+        ▲ fichier de réglages partagé, puis message « relis-le »
 ┌───────┴────────── ArxRewind.App.exe (interface) ─────────┐
 │  Bibliothèque, éditeur, réglages. Fermée = 0 Mo utilisé. │
+│  Pilote ffmpeg.exe, lancé pour chaque aperçu ou export.  │
 └──────────────────────────────────────────────────────────┘
 ```
+
+Un cinquième fil de l'agent, « son », lit les sources WASAPI, fabrique les pistes et les encode en AAC.
 
 ## Arborescence
 
@@ -29,6 +32,7 @@
 | `src/Arx.Media` | FFmpeg : encodeurs, écriture MP4, PNG | oui |
 | `src/Arx.Windows` | Direct3D 11, Windows.Graphics.Capture, Win32 | non |
 | `src/Arx.Agent` | L'exécutable de la zone de notification | non |
+| `src/Arx.Studio` | `ArxRewind.App.exe`, l'interface (Avalonia, NativeAOT) | oui, pour les tests d'écran |
 | `src/Arx.Measure` | `ArxMesure.exe`, mesure RAM / CPU / GPU de l'agent | non |
 | `tests/*` | Tests unitaires, faux jeu et test de bout en bout | en partie |
 
@@ -43,6 +47,7 @@ L'agent n'ouvre **jamais** un jeu en lecture mémoire, n'y charge aucune DLL et 
 | Image | `Windows.Graphics.Capture`, fourni par Windows | Hook de `Present` |
 | Touches | `RegisterHotKey` et Raw Input | `SetWindowsHookEx` |
 | Jeu au premier plan | `GetForegroundWindow`, lu une fois par seconde | `SetWinEventHook` et tout autre hook |
+| Son du jeu, son de Discord | Process loopback de WASAPI : le service audio de Windows fournit la copie | Hook de l'API audio |
 | Nom du jeu | Chemin de l'exe via `PROCESS_QUERY_LIMITED_INFORMATION` | `PROCESS_VM_READ`, liste des modules |
 | Confirmation à l'écran | Fenêtre séparée, transparente aux clics | Dessin dans le jeu |
 
@@ -75,6 +80,22 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 | Disque des clips plein | Nouvelles tentatives, puis reprise au prochain lancement |
 | Aucun jeu capturé | Son et message distincts : jamais de silence |
 
+## Le son
+
+- **Quatre pistes** : le mélange, puis le jeu, le micro et Discord. Le mélange est en premier parce que Discord et la plupart des lecteurs ne lisent que la première piste.
+- **Une seule horloge** : Windows date le son et l'image avec le même compteur. Chaque échantillon est rangé à sa place exacte. La dérive entre la carte son et le PC est rattrapée un échantillon à la fois.
+- **Horodatage agité** : quand le PC est saturé, l'heure annoncée tremble de quelques dizaines de millisecondes. Un écart isolé est ignoré, un écart qui dure est une vraie coupure.
+- **Pistes permanentes** : source absente, la piste est muette et l'agent réessaie toutes les 3 s. Lancer Discord en pleine partie ne coupe pas le clip.
+- **Repli** : si Windows refuse le son du jeu seul, tout le son du PC est capté à la place, et le journal le dit.
+
+## L'éditeur
+
+- **L'aperçu montre l'export** : les deux utilisent le même graphe de filtres FFmpeg, l'aperçu en plus petit.
+- **Une simple coupe est recopiée sans ré-encodage.** Le début tombe entre deux images clés : une *edit list* MP4 cache les images en trop. La plupart des lecteurs la respectent. Un lecteur qui l'ignorerait montrerait au plus 2 s de plus.
+- **Taille cible** : le débit est calculé depuis la durée, la résolution baisse si besoin, puis le résultat est mesuré et refait s'il dépasse.
+- **Filtres LGPL uniquement** : `eq` et d'autres filtres GPL sont absents du build choisi. Le texte est dessiné par l'interface puis superposé : même police et même rendu dans l'aperçu et l'export.
+- **Purge** : jamais un favori, un montage, une capture, un clip de moins d'une heure, ni un fichier qu'ARX REWIND n'a pas créé. Si la liste des favoris est illisible, rien n'est supprimé.
+
 ## Mesures réelles
 
 Relevées par `ArxMesure.exe` pendant le scénario de la CI : application installée, jeu de test en 960×540, 60 images/s, buffer de 15 s sur disque, 30 s de mesure.
@@ -87,12 +108,13 @@ Relevées par `ArxMesure.exe` pendant le scénario de la CI : application instal
 | Écart entre l'appui sur F8 et la dernière image du clip | 14 à 72 ms |
 | CPU | non représentatif : cette machine n'a pas de carte graphique, tout y est calculé par le processeur |
 
-Budget de 150 Mo : **tenu en CI, pas encore confirmé sur un PC de jeu.** Le pilote AMD, NVIDIA ou Intel charge sa propre mémoire dans l'agent, et une image en 1440p pèse plus lourd. Le test 6 de [TESTS_PC.md](TESTS_PC.md) donnera la vraie réponse.
+Budget de 150 Mo : **tenu en CI, pas encore confirmé sur un PC de jeu.** Le pilote AMD, NVIDIA ou Intel charge sa propre mémoire dans l'agent, et une image en 1440p pèse plus lourd. Le test 7 de [TESTS_PC.md](TESTS_PC.md) donnera la vraie réponse.
 
 ## Vie privée
 
 - En capture d'écran entier, l'image se fige dès que le jeu n'est plus au premier plan : le bureau et les messages n'entrent pas dans le clip.
 - Les messages d'ARX REWIND sont exclus de la capture (`WDA_EXCLUDEFROMCAPTURE`).
+- Le micro et Discord sont enregistrés dans le tampon et les clips, sur ce PC seulement. Chaque piste se désactive.
 - L'export des journaux remplace le nom de l'utilisateur, celui du PC et le dossier personnel.
 - Aucune télémétrie. Seule connexion sortante : les mises à jour, sur GitHub.
 
@@ -118,7 +140,7 @@ Le buffer est écrit avec l'attribut « temporaire » : Windows garde ces fichie
 | Win32, Direct3D 11 | **TerraFX.Interop.Windows** | MIT | Mêmes noms que la doc Microsoft, aucune allocation, retiré par AOT si inutilisé | *Vortice* : objets gérés à chaque appel. *SharpDX* : abandonné |
 | Capture | **Projection Windows SDK** (C#/WinRT) | MIT | API officielle | *Desktop Duplication* : un seul écran entier, pas de fenêtre |
 | Installateur, mises à jour | **Velopack** | MIT | Installation sans droits admin, mises à jour différentielles depuis GitHub Releases | *Inno Setup*, *MSIX* : mises à jour à écrire soi-même, ou signature obligatoire |
-| Interface (jalon 2) | **Avalonia** | MIT | Rendu vérifiable en CI sans écran, démarrage rapide, compatible AOT | *WPF* : pas d'AOT. *WinUI 3* : runtime à installer |
+| Interface | **Avalonia** | MIT | Rendu vérifiable en CI sans écran, démarrage rapide, compatible AOT | *WPF* : pas d'AOT. *WinUI 3* : runtime à installer |
 | Tests | **xUnit v3** | Apache 2.0 | Standard | |
 
 ### Respect de la LGPL

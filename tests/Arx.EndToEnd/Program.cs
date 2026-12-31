@@ -141,7 +141,8 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
             var window = WindowOf(library, 20);
             Console.WriteLine($"      Fenêtre ouverte en {opened.ElapsedMilliseconds} ms");
             Check("La fenêtre s'ouvre", window != HWND.NULL);
-            Check($"Une vignette par clip ({clips})", Until(30, () => Directory.Exists(thumbnails) && Directory.GetFiles(thumbnails, "*.jpg.txt").Length == clips));
+            // Seules les vignettes visibles sont fabriquées : la première rangée au moins.
+            Check("Les vignettes visibles apparaissent", Until(30, () => Directory.Exists(thumbnails) && Directory.GetFiles(thumbnails, "*.jpg.txt").Length >= Math.Min(3, clips)));
             Check("L'interface se déclare ouverte", InterfaceWindow.IsOpen);
             Photograph(window, "bibliotheque");
             using var meter = new ProcessMeter((uint)library.Id, withGpu: false);
