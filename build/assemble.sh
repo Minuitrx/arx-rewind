@@ -4,13 +4,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf artifacts/app
 mkdir -p artifacts/app/licences
-cp artifacts/publication/agent/ArxRewind.exe artifacts/publication/mesure/ArxMesure.exe artifacts/app/
-for dll in avutil-60 swresample-6 avcodec-62 avformat-62; do
+cp artifacts/publication/agent/ArxRewind.exe artifacts/publication/mesure/ArxMesure.exe artifacts/publication/interface/ArxRewind.App.exe artifacts/app/
+# Les outils ffmpeg et ffprobe servent à l'interface. L'agent ne charge que les quatre premières DLL.
+cp third_party/ffmpeg-win64/bin/ffmpeg.exe third_party/ffmpeg-win64/bin/ffprobe.exe artifacts/app/
+for dll in avutil-60 swresample-6 avcodec-62 avformat-62 avfilter-11 swscale-9 avdevice-62; do
   cp "third_party/ffmpeg-win64/bin/$dll.dll" artifacts/app/
 done
 cp third_party/ffmpeg-win64/LICENSE.txt artifacts/app/licences/FFmpeg-LGPL.txt
 cp docs/LICENCES-TIERCES.md artifacts/app/licences/
 
 # Une bibliothèque native oubliée par la publication empêcherait l'agent de démarrer.
-extra="$(find artifacts/publication -name '*.dll' -printf '%f\n' | sort -u)"
+interface="av_libglesv2.dll libHarfBuzzSharp.dll libSkiaSharp.dll"
+for dll in $interface; do cp "artifacts/publication/interface/$dll" artifacts/app/; done
+extra="$(find artifacts/publication -name '*.dll' -printf '%f\n' | sort -u | grep -vxF "$(tr ' ' '\n' <<< "$interface")" || true)"
 if [ -n "$extra" ]; then echo "DLL inattendues dans la publication : $extra"; exit 1; fi

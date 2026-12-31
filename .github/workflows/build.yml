@@ -16,6 +16,7 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
   VPK_VERSION: '1.2.161'
+  AVALONIA_TELEMETRY_OPTOUT: '1'
 
 jobs:
   tests-linux:
@@ -31,6 +32,16 @@ jobs:
         run: bash build/get-ffmpeg.sh linux64
       - run: dotnet test --project tests/Arx.Core.Tests -c Release
       - run: dotnet test --project tests/Arx.Media.Tests -c Release
+      - name: Écrans de l'interface
+        env:
+          ARX_IMAGES: ${{ github.workspace }}/artifacts/ecrans
+        run: dotnet test --project tests/Arx.Studio.Tests -c Release
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ecrans
+          path: artifacts/ecrans
+          if-no-files-found: ignore
 
   tests-windows:
     name: Tests sous Windows
@@ -109,6 +120,7 @@ jobs:
         run: |
           dotnet publish src/Arx.Agent -c Release -o artifacts/publication/agent
           dotnet publish src/Arx.Measure -c Release -o artifacts/publication/mesure
+          dotnet publish src/Arx.Studio -f net10.0-windows10.0.26100.0 -c Release -o artifacts/publication/interface
           bash build/assemble.sh
           ls -la artifacts/app
       - name: Installateur
@@ -124,7 +136,7 @@ jobs:
           if ($setup.ExitCode -ne 0) { throw "L'installateur a rendu $($setup.ExitCode)" }
           $app = "$env:LOCALAPPDATA\ArxRewindApp\current"
           Get-ChildItem $app | Format-Table Name, Length
-          foreach ($file in 'ArxRewind.exe', 'ArxMesure.exe', 'avcodec-62.dll') { if (-not (Test-Path "$app\$file")) { throw "$file absent" } }
+          foreach ($file in 'ArxRewind.exe', 'ArxRewind.App.exe', 'ArxMesure.exe', 'avcodec-62.dll', 'ffmpeg.exe', 'libSkiaSharp.dll') { if (-not (Test-Path "$app\$file")) { throw "$file absent" } }
       - name: Scénario complet avec l'application installée
         shell: pwsh
         run: |
@@ -149,6 +161,10 @@ jobs:
           [ -n "$clip" ] || exit 0
           third_party/ffmpeg-win64/bin/ffmpeg.exe -v error -y -sseof -1 -i "$clip" -frames:v 1 -vf scale=480:-2 artifacts/resultats/apercu.png
           echo "IMAGE clip"; base64 -w 0 artifacts/resultats/apercu.png; echo
+          for image in artifacts/resultats/ecran-*.png; do
+            [ -f "$image" ] || continue
+            echo "IMAGE $(basename "$image" .png)"; base64 -w 0 "$image"; echo
+          done
       - name: Résultats du scénario
         if: always()
         uses: actions/upload-artifact@v6

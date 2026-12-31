@@ -27,8 +27,11 @@ public sealed class AudioTimeline
 {
     private const int Capacity = AudioFormat.Rate * 3;
 
-    /// <summary>Au-delà de 20 ms d'écart, ce n'est plus une dérive mais une coupure.</summary>
+    /// <summary>Un écart de 20 ms qui dure est une coupure. Isolé, c'est l'horodatage qui tremble sous la charge.</summary>
     private const int BreakFrames = 960;
+
+    /// <summary>À partir de 100 ms, aucun doute : la source s'est tue ou a changé d'horloge.</summary>
+    private const int SureBreakFrames = 4800;
     private const double CorrectAbove = 48;
 
     private readonly float[] _ring = new float[Capacity * AudioFormat.Channels];
@@ -39,6 +42,9 @@ public sealed class AudioTimeline
 
     public long Corrections { get; private set; }
     public long Breaks { get; private set; }
+
+    /// <summary>Plus grand tremblement absorbé, en échantillons.</summary>
+    public long WorstJitter { get; private set; }
 
     /// <param name="startFrame">Position du premier échantillon, ou nul pour continuer à la suite.</param>
     public void Write(long? startFrame, ReadOnlySpan<float> samples)
@@ -54,23 +60,21 @@ public sealed class AudioTimeline
         if (startFrame is { } start)
         {
             long gap = start - _next;
-            if (Math.Abs(gap) > BreakFrames)
+            WorstJitter = Math.Max(WorstJitter, Math.Abs(gap) < SureBreakFrames ? Math.Abs(gap) : 0);
+            _error += (gap - _error) * 0.05;
+            if (Math.Abs(gap) > SureBreakFrames || (Math.Abs(_error) > BreakFrames && Math.Abs(gap) > BreakFrames))
             {
                 _next = start;
                 _error = 0;
                 Breaks++;
             }
-            else
+            else if (Math.Abs(_error) > CorrectAbove && frames > 2)
             {
-                _error += (gap - _error) * 0.05;
-                if (Math.Abs(_error) > CorrectAbove && frames > 2)
-                {
-                    int change = Math.Sign(_error);
-                    samples = Stretch(samples, frames, frames + change);
-                    frames += change;
-                    _error -= change;
-                    Corrections++;
-                }
+                int change = Math.Sign(_error);
+                samples = Stretch(samples, frames, frames + change);
+                frames += change;
+                _error -= change;
+                Corrections++;
             }
         }
         Place(_next, samples, frames);

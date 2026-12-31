@@ -8,7 +8,7 @@ using Arx.Windows.Shell;
 
 namespace Arx.Agent;
 
-/// <summary>Menu de l'icône. Tous les réglages y sont, en attendant l'interface du jalon 2.</summary>
+/// <summary>Menu de l'icône. Les réglages courants y sont aussi, sans ouvrir l'interface.</summary>
 internal sealed class AgentMenu(AgentApp app)
 {
     private static readonly int[] Durations = [15, 30, 45, 60, 90, 120, 180, 300, 600];
@@ -27,6 +27,7 @@ internal sealed class AgentMenu(AgentApp app)
         menu.Item(_text.MenuClip(_settings.ClipHotkey), () => app.SaveClip(opened), isDefault: true)
             .Item(status.Recording ? _text.MenuStopRecording(_settings.RecordingHotkey) : _text.MenuStartRecording(_settings.RecordingHotkey), app.ToggleRecording)
             .Item(_text.MenuScreenshot(_settings.ScreenshotHotkey), app.TakeScreenshot)
+            .Item(_text.MenuOpenInterface, app.OpenInterface)
             .Item(_text.MenuOpenFolder, OpenClips)
             .Separator()
             .Submenu(_text.MenuDuration, DurationMenu)

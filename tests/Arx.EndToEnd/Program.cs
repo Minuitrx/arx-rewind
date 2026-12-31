@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Text;
 using Arx.Core.Config;
 using Arx.Core.Util;
+using Arx.Windows.Diagnostics;
+using Arx.Media;
 using Arx.Windows.Shell;
 using TerraFX.Interop.Windows;
 using Win32 = TerraFX.Interop.Windows.Windows;
@@ -29,6 +31,7 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         Directory.CreateDirectory(output);
         FirstPass();
         MonitorPass();
+        InterfacePass();
         Console.WriteLine();
         Console.WriteLine(_failures.Count == 0 ? "SCÉNARIO RÉUSSI" : $"{_failures.Count} ÉCHEC(S) :\n  - " + string.Join("\n  - ", _failures));
         return _failures.Count == 0 ? 0 : 1;
@@ -122,6 +125,106 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
             Quit(agent);
         }
         Check("Aucune erreur dans le journal après les deux passes", !ReadLog().Contains(" ERREUR "));
+    }
+
+    /// <summary>L'interface installée : bibliothèque, éditeur, export sans perte, fermeture complète.</summary>
+    private void InterfacePass()
+    {
+        Console.WriteLine();
+        Console.WriteLine("Troisième passe : l'interface");
+        FFmpegLibrary.Initialize(ffmpegFolder);
+        string app = Path.Combine(appFolder, InterfaceWindow.FileName), thumbnails = Path.Combine(Data, "miniatures");
+        int clips = Files().Length;
+        using (var library = Process.Start(new ProcessStartInfo(app) { UseShellExecute = false })!)
+        {
+            var opened = Stopwatch.StartNew();
+            var window = WindowOf(library, 20);
+            Console.WriteLine($"      Fenêtre ouverte en {opened.ElapsedMilliseconds} ms");
+            Check("La fenêtre s'ouvre", window != HWND.NULL);
+            Check($"Une vignette par clip ({clips})", Until(30, () => Directory.Exists(thumbnails) && Directory.GetFiles(thumbnails, "*.jpg.txt").Length == clips));
+            Check("L'interface se déclare ouverte", InterfaceWindow.IsOpen);
+            Photograph(window, "bibliotheque");
+            using var meter = new ProcessMeter((uint)library.Id, withGpu: false);
+            Console.WriteLine($"      RAM privée de l'interface : {meter.Read().PrivateWorkingSetMb:0} Mo");
+            using (var second = Process.Start(new ProcessStartInfo(app) { UseShellExecute = false })!)
+                Check("Un second lancement réveille le premier", second.WaitForExit(10_000) && second.ExitCode == 0 && !library.HasExited);
+            CloseWindow(library, window);
+        }
+
+        string clip = Files().First(f => new FileInfo(f).Length > 100_000);
+        using var editor = Process.Start(new ProcessStartInfo(app, $"\"{clip}\"") { UseShellExecute = false })!;
+        var edited = WindowOf(editor, 20);
+        Thread.Sleep(4000);
+        Win32.SetForegroundWindow(edited);
+        Photograph(edited, "editeur");
+        var before = Files();
+        Press('E', 0x11);
+        string[] created = WaitForFiles(before, 1, 30);
+        Check("Ctrl+E exporte le montage", created.Length == 1 && created[0].Contains("(montage)"));
+        if (created.Length == 1)
+        {
+            string[] Facts(string file) => Tool("ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0", file).Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+            Check($"L'export garde vidéo et pistes ({string.Join(" ", Facts(created[0]))})", Facts(created[0]).SequenceEqual(Facts(clip)));
+        }
+        Press(0x20); // lecture
+        Thread.Sleep(3000);
+        Photograph(edited, "lecture");
+        CloseWindow(editor, edited);
+        Check("Aucun ffmpeg oublié", Process.GetProcessesByName("ffmpeg").Length == 0);
+        CopyLogs();
+        Check("Aucune erreur dans le journal de l'interface", !ReadLog().Contains(" ERREUR "));
+    }
+
+    private void CloseWindow(Process process, HWND window)
+    {
+        Win32.PostMessageW(window, WM.WM_CLOSE, 0, 0);
+        Check("L'interface se ferme complètement", process.WaitForExit(10_000) && process.ExitCode == 0 && !InterfaceWindow.IsOpen);
+        if (!process.HasExited) process.Kill();
+    }
+
+    private static bool Until(double seconds, Func<bool> done)
+    {
+        var limit = Stopwatch.StartNew();
+        while (!done())
+        {
+            if (limit.Elapsed.TotalSeconds > seconds) return false;
+            Thread.Sleep(100);
+        }
+        return true;
+    }
+
+    private static HWND WindowOf(Process process, int seconds)
+    {
+        Until(seconds, () =>
+        {
+            process.Refresh();
+            return process.HasExited || process.MainWindowHandle != 0;
+        });
+        return process.HasExited ? HWND.NULL : (HWND)(void*)process.MainWindowHandle;
+    }
+
+    /// <summary>Copie à l'écran ce que verrait une personne.</summary>
+    private void Photograph(HWND window, string name)
+    {
+        if (window == HWND.NULL) return;
+        Thread.Sleep(800);
+        RECT area;
+        Win32.GetWindowRect(window, &area);
+        int width = area.right - area.left, height = area.bottom - area.top;
+        var screen = Win32.GetDC(HWND.NULL);
+        var memory = Win32.CreateCompatibleDC(screen);
+        BITMAPINFO info = default;
+        info.bmiHeader = new BITMAPINFOHEADER { biSize = (uint)sizeof(BITMAPINFOHEADER), biWidth = width, biHeight = -height, biPlanes = 1, biBitCount = 32 };
+        void* pixels;
+        var bitmap = Win32.CreateDIBSection(screen, &info, 0, &pixels, HANDLE.NULL, 0);
+        var previous = Win32.SelectObject(memory, bitmap);
+        Win32.BitBlt(memory, 0, 0, width, height, screen, area.left, area.top, 0x00CC0020);
+        Win32.GdiFlush();
+        PngFile.Write(Path.Combine(output, $"ecran-{name}.png"), (byte*)pixels, width * 4, width, height);
+        Win32.SelectObject(memory, previous);
+        Win32.DeleteObject(bitmap);
+        Win32.DeleteDC(memory);
+        Win32.ReleaseDC(HWND.NULL, screen);
     }
 
     /// <summary>Le jeu change de résolution en cours de partie : la vidéo suit, sans bandes noires.</summary>

@@ -1,0 +1,84 @@
+using System.Diagnostics;
+using Arx.Core.Config;
+using Arx.Core.Library;
+
+namespace Arx.Studio;
+
+/// <summary>Sortie son de l'aperçu. Sa position sert d'horloge à l'image.</summary>
+internal interface IAudioOutput : IDisposable
+{
+    /// <summary>Bloque tant que la sortie est pleine.</summary>
+    void Write(ReadOnlySpan<float> stereo, CancellationToken cancel);
+    double PlayedSeconds { get; }
+}
+
+internal interface IMicrophoneMeter : IDisposable
+{
+    /// <summary>Niveau de crête récent, de 0 à 1, après gain et réduction de bruit.</summary>
+    double Level { get; }
+    string? Problem { get; }
+    void Update(Settings settings);
+}
+
+/// <summary>Ce que seul Windows sait faire.</summary>
+internal interface ISystemServices
+{
+    bool SystemIsFrench { get; }
+    void NotifyAgent();
+    IReadOnlyList<(string Id, string Name)> Microphones();
+    IMicrophoneMeter? OpenMeter(Settings settings);
+    IAudioOutput OpenAudio();
+    bool Recycle(string path);
+    void Reveal(string path);
+}
+
+/// <summary>Version sans Windows, pour afficher et tester les écrans.</summary>
+internal sealed class PortableServices(bool french = true) : ISystemServices
+{
+    public bool SystemIsFrench => french;
+    public int Notifications { get; private set; }
+    public void NotifyAgent() => Notifications++;
+    public IReadOnlyList<(string, string)> Microphones() => [("a", "Micro-casque (HyperX Cloud II)"), ("b", "Webcam (C920)")];
+    public IMicrophoneMeter? OpenMeter(Settings settings) => null;
+    public IAudioOutput OpenAudio() => new SilentOutput();
+    public bool Recycle(string path) { File.Delete(path); return true; }
+    public void Reveal(string path) { }
+}
+
+/// <summary>Consomme le son à vitesse réelle sans rien jouer : aussi utilisé si le PC n'a pas de sortie audio.</summary>
+internal sealed class SilentOutput(double from = 0) : IAudioOutput
+{
+    private readonly Stopwatch _clock = new();
+    private double _written;
+
+    public double PlayedSeconds => from + Math.Min(_clock.Elapsed.TotalSeconds, Volatile.Read(ref _written));
+
+    public void Write(ReadOnlySpan<float> stereo, CancellationToken cancel)
+    {
+        _clock.Start();
+        Volatile.Write(ref _written, _written + stereo.Length / 2 / 48000.0);
+        while (_written - _clock.Elapsed.TotalSeconds > 0.2 && !cancel.IsCancellationRequested) Thread.Sleep(5);
+    }
+
+    public void Dispose() { }
+}
+
+/// <summary>Ce que partagent toutes les pages.</summary>
+internal sealed class Studio(SettingsStore settings, LibraryStore library, FFmpegTool tool, ISystemServices services)
+{
+    public SettingsStore Settings { get; } = settings;
+    public LibraryStore Library { get; } = library;
+    public FFmpegTool Tool { get; } = tool;
+    public ISystemServices Services { get; } = services;
+    public Settings Current => Settings.Current;
+    public UiText Text => new(Current.Language == UiLanguage.French || (Current.Language == UiLanguage.Auto && Services.SystemIsFrench));
+    public string ClipsFolder => Current.ClipsFolder ?? AppPaths.DefaultClips;
+
+    /// <summary>Change un réglage et prévient l'agent, qui l'applique aussitôt.</summary>
+    public void Change(Func<Settings, Settings> change)
+    {
+        Settings.Reload();
+        Settings.Update(change);
+        Services.NotifyAgent();
+    }
+}

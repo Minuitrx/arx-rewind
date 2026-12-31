@@ -39,6 +39,23 @@ public static unsafe class FolderDialogs
         }
     }
 
+    /// <summary>Met un fichier à la corbeille. Windows prévient s'il est trop gros pour y tenir.</summary>
+    public static bool Recycle(string file)
+    {
+        fixed (char* path = file + '\0')
+        {
+            SHFILEOPSTRUCTW operation = new()
+            {
+                wFunc = 3, // supprimer
+                pFrom = path,
+                fFlags = 0x0040 | 0x0010 | 0x0004 | 0x4000, // corbeille, sans question, sans fenêtre, sauf perte définitive
+            };
+            int result = Win32.SHFileOperationW(&operation);
+            if (result != 0) Log.Warn("corbeille", $"Refusé ({result}) : {file}");
+            return result == 0 && operation.fAnyOperationsAborted == 0;
+        }
+    }
+
     /// <summary>Ouvre l'explorateur avec le fichier sélectionné.</summary>
     public static void Reveal(string file)
     {

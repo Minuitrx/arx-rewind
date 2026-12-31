@@ -11,8 +11,8 @@ internal static class Bench
 {
     public const int Width = 640, Height = 360, Fps = 60;
 
-    private static readonly string Root = FindRoot();
-    private static string Platform => OperatingSystem.IsWindows() ? "win64" : "linux64";
+    public static readonly string Root = FindRoot();
+    public static string Platform => OperatingSystem.IsWindows() ? "win64" : "linux64";
     private static string Libraries => Path.Combine(Root, "third_party", $"ffmpeg-{Platform}", OperatingSystem.IsWindows() ? "bin" : "lib");
 
     static Bench() => FFmpegLibrary.Initialize(Libraries);

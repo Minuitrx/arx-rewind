@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ouvre les vrais écrans sans Windows, clique dedans et peut en garder des images (ARX_IMAGES). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);xUnit1031;xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Avalonia.Headless" />
+    <ProjectReference Include="../../src/Arx.Studio/Arx.Studio.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

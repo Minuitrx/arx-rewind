@@ -27,7 +27,10 @@ public sealed class Strings
     public string MenuStartRecording(string key) => T($"Démarrer un enregistrement\t{key}", $"Start recording\t{key}");
     public string MenuStopRecording(string key) => T($"Arrêter l'enregistrement\t{key}", $"Stop recording\t{key}");
     public string MenuScreenshot(string key) => T($"Capture d'écran\t{key}", $"Screenshot\t{key}");
-    public string MenuOpenFolder => T("Ouvrir mes clips", "Open my clips");
+    public string MenuOpenInterface => T("Ouvrir ARX REWIND", "Open ARX REWIND");
+    public string MenuOpenFolder => T("Ouvrir le dossier des clips", "Open the clips folder");
+    public string InterfaceFailed => T("Impossible d'ouvrir la fenêtre", "Could not open the window");
+    public string StorageFull => T("Limite d'espace atteinte. Il ne reste que des clips récents ou protégés.", "Storage limit reached. Only recent or protected clips are left.");
     public string MenuDuration => T("Durée des clips", "Clip length");
     public string MenuVideo => T("Vidéo", "Video");
     public string MenuQuality => T("Qualité", "Quality");
@@ -123,7 +126,6 @@ public sealed class Strings
     public string KeyChanged(string key) => T($"Nouvelle touche : {key}", $"New key: {key}");
     public string KeyUnchanged => T("Touche inchangée", "Key unchanged");
     public string KeyConflict => T("Cette touche sert déjà à une autre action", "That key is already used for another action");
-    public string AlreadyRunning => T("ARX REWIND tourne déjà, près de l'horloge", "ARX REWIND is already running, near the clock");
     public string Welcome(string key) => T($"ARX REWIND est prêt. Lance un jeu, puis {key}", $"ARX REWIND is ready. Start a game, then {key}");
     public string StartFailedTitle => "ARX REWIND";
     public string StartFailed(string detail) => T($"ARX REWIND n'a pas pu démarrer.\n\n{detail}\n\nRéinstalle l'application. Si le problème revient, envoie les journaux.",

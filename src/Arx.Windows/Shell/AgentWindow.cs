@@ -2,7 +2,7 @@ using TerraFX.Interop.Windows;
 
 namespace Arx.Windows.Shell;
 
-public enum AgentCommand { Show = 1, Quit = 2, Clip = 3 }
+public enum AgentCommand { Show = 1, Quit = 2, Clip = 3, Reload = 4 }
 
 /// <summary>
 /// Fenêtre invisible du fil d'interface : icône, menu, messages à l'écran et commandes envoyées par
@@ -34,6 +34,7 @@ public sealed unsafe class AgentWindow : MessageWindow
 
     public Func<PopupMenu>? BuildMenu { get; set; }
     public event Action<AgentCommand>? CommandReceived;
+    public event Action? TrayClicked;
     public event Action? Tick;
     public event Action? Resumed;
     public event Action? DisplayChanged;
@@ -90,7 +91,8 @@ public sealed unsafe class AgentWindow : MessageWindow
         {
             case TrayIcon.CallbackMessage:
                 uint notification = (uint)lParam & 0xFFFF;
-                if (notification is WM.WM_CONTEXTMENU or NotifySelect or NotifyKeySelect)
+                if (notification is NotifySelect or NotifyKeySelect) TrayClicked?.Invoke();
+                else if (notification is WM.WM_CONTEXTMENU)
                     OpenMenu((short)(wParam & 0xFFFF), (short)(wParam >> 16 & 0xFFFF));
                 return 0;
             case WM.WM_TIMER when wParam == TickTimer:

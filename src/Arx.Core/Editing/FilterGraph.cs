@@ -80,7 +80,7 @@ public static class FilterGraph
         // Le fond flou est calculé en tout petit : même résultat, bien moins de travail.
         int smallWidth = Math.Max(2, width / 8 & ~1), smallHeight = Math.Max(2, height / 8 & ~1);
         return $"[{index}:v:0]{timing},split[b{index}][f{index}];" +
-               $"[b{index}]scale={smallWidth}:{smallHeight}:force_original_aspect_ratio=increase,crop={smallWidth}:{smallHeight},gblur=sigma=5,scale={width}:{height}:flags=bilinear,eq=brightness=-0.12[c{index}];" +
+               $"[b{index}]scale={smallWidth}:{smallHeight}:force_original_aspect_ratio=increase,crop={smallWidth}:{smallHeight},gblur=sigma=5,scale={width}:{height}:flags=bilinear,format=yuv420p,lutyuv=y='16+(val-16)*0.65'[c{index}];" +
                $"[f{index}]scale={width}:{height}:force_original_aspect_ratio=decrease:flags=bicubic[g{index}];" +
                $"[c{index}][g{index}]overlay=(W-w)/2:(H-h)/2,{end}";
     }

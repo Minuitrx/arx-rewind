@@ -80,6 +80,30 @@ public class AudioTests
     }
 
     [Fact]
+    public void Des_horodatages_tres_agites_ne_hachent_pas_le_son()
+    {
+        // PC saturé : l'heure annoncée saute parfois de 45 ms alors que le son est continu.
+        var timeline = new AudioTimeline();
+        var random = new Random(4);
+        for (int i = 0; i < 300; i++)
+            timeline.Write(i * 480L + (random.Next(6) == 0 ? random.Next(-2100, 2100) : 0), Sine(480, 440, 0.5, i * 480L));
+        Assert.Equal(0, timeline.Breaks);
+        var output = new float[48_000 * 2];
+        timeline.Read(24_000, output);
+        for (int i = 2; i < output.Length; i += 2) Assert.True(Math.Abs(output[i] - output[i - 2]) < 0.05, $"Craquement à {i / 2}");
+    }
+
+    [Fact]
+    public void Une_petite_coupure_reelle_est_rattrapee()
+    {
+        var timeline = new AudioTimeline();
+        float[] block = new float[960];
+        for (int i = 0; i < 100; i++) timeline.Write(i * 480L, block);
+        for (int i = 0; i < 100; i++) timeline.Write(48_000 + 2400 + i * 480L, block); // 50 ms de trou
+        Assert.Equal(1, timeline.Breaks);
+    }
+
+    [Fact]
     public void Le_bruit_constant_baisse_et_la_voix_reste()
     {
         var reducer = new NoiseReducer();

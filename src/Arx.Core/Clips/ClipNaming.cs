@@ -36,6 +36,15 @@ public static class ClipNaming
 
     public static string FolderFor(string root, string game) => Path.Combine(root, Sanitize(game));
 
+    /// <summary>Nom d'un montage, rangé à côté du clip d'origine.</summary>
+    public static string BuildEditedPath(string folder, string game, DateTime date)
+    {
+        string name = $"{Sanitize(game)} {date.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {Library.ClipFile.EditedMark}";
+        string path = Path.Combine(folder, name + ".mp4");
+        for (int i = 2; File.Exists(path); i++) path = Path.Combine(folder, $"{name} {i}.mp4");
+        return path;
+    }
+
     public static string BuildPath(string root, string game, DateTime localTime, CaptureKind kind, int part = 1, int parts = 1)
     {
         string suffix = kind == CaptureKind.Recording ? " (enregistrement)" : "";

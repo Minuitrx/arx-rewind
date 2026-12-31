@@ -4,6 +4,7 @@ using Arx.Core;
 using Arx.Core.Clips;
 using Arx.Core.Config;
 using Arx.Core.Input;
+using Arx.Core.Library;
 using Arx.Core.Replay;
 using Arx.Core.Util;
 using Arx.Media;
@@ -34,6 +35,7 @@ internal sealed class AgentApp : IDisposable
     private readonly ClipService _clips;
     private readonly HotkeyListener _hotkeys;
     private readonly ProcessMeter _meter;
+    private readonly LibraryStore _library = new(AppPaths.Library);
     private readonly Stopwatch _uptime = Stopwatch.StartNew();
     private readonly HashSet<string> _warnedSoftware = [];
     private string _lastReadyGame = "";
@@ -42,6 +44,7 @@ internal sealed class AgentApp : IDisposable
     private TimeSpan _nextUpdateCheck = FirstUpdateCheck;
     private string? _updateVersion;
     private bool _checkingUpdate;
+    private bool _warnedStorage;
     private int _ticks;
     private bool _closed;
 
@@ -110,6 +113,7 @@ internal sealed class AgentApp : IDisposable
         _capture.RecordingFinished += OnRecordingFinished;
         _settings.Changed += OnSettingsChanged;
         _window.CommandReceived += OnCommand;
+        _window.TrayClicked += OpenInterface;
         _window.Tick += OnTick;
         _window.Resumed += () => _capture.Restart("réveil du PC");
         _window.DisplayChanged += _capture.OnDisplayChanged;
@@ -129,6 +133,8 @@ internal sealed class AgentApp : IDisposable
 
         if (_afterUpdate) Notify(Text.UpdateInstalled(Version), OverlayTone.Success, 4);
         else if (_firstRun || !_quiet) Notify(Text.Welcome(_settings.Current.ClipHotkey), OverlayTone.Neutral, 6);
+        // Lancé à la main : la personne veut voir l'application, pas une icône.
+        if (!_quiet && !_afterUpdate) OpenInterface();
         MessageWindow.RunLoop();
         Close();
     }
@@ -211,12 +217,14 @@ internal sealed class AgentApp : IDisposable
     {
         string text = clip.Recovered ? Text.ClipRecovered : clip.FallbackFolder ? Text.ClipFallbackFolder : Text.ClipSaved((int)Math.Round(clip.Seconds));
         Notify(text, OverlayTone.Success, clip.FallbackFolder ? 6 : 2.5, Cue.Saved);
+        FreeSpace();
     }
 
     private void OnRecordingFinished(RecordingResult result)
     {
         if (result.Error is null) Notify(Text.RecordingStopped((int)Math.Round(result.Seconds)), OverlayTone.Success, 3, Cue.Saved);
         else Notify(Text.RecordingFailed, OverlayTone.Problem, 5, Cue.Problem);
+        FreeSpace();
     }
 
     private void OnStatus(CaptureStatus status)
@@ -269,6 +277,7 @@ internal sealed class AgentApp : IDisposable
             _hotkeys.SetMap(after.BuildHotkeys());
         if (before.StartWithWindows != after.StartWithWindows)
             WindowsIntegration.SetAutostart(after.StartWithWindows, StartArguments.Quiet);
+        if (after.StorageLimitGb > 0 && before.StorageLimitGb != after.StorageLimitGb) FreeSpace();
         if (before.Language != after.Language) _window.Post(() => UpdateTray(_capture.Status));
         Log.Info("réglages", $"{after}");
     }
@@ -277,9 +286,10 @@ internal sealed class AgentApp : IDisposable
     {
         switch (command)
         {
-            case AgentCommand.Show: Notify(Text.AlreadyRunning, OverlayTone.Neutral, 4); break;
+            case AgentCommand.Show: OpenInterface(); break;
             case AgentCommand.Quit: MessageWindow.Quit(); break;
             case AgentCommand.Clip: SaveClip(Clock.Now); break;
+            case AgentCommand.Reload: _settings.Reload(); break;
         }
     }
 
@@ -305,7 +315,40 @@ internal sealed class AgentApp : IDisposable
         MaintainUpdates();
     }
 
-    private bool IsIdle => _idleSince != long.MaxValue && Clock.Now - _idleSince > IdleBeforeUpdate.Ticks && _clips.WaitIdle(TimeSpan.Zero);
+    /// <summary>Supprime les plus vieux clips si la limite choisie est dépassée.</summary>
+    private void FreeSpace()
+    {
+        int limit = _settings.Current.StorageLimitGb;
+        if (limit <= 0) return;
+        ThreadPool.UnsafeQueueUserWorkItem(_ =>
+        {
+            try
+            {
+                lock (_library)
+                {
+                    var result = StoragePurge.Run(ClipsFolder(), _library, limit * (1L << 30), DateTime.UtcNow);
+                    if (result.Deleted > 0) Log.Info("purge", $"{result.Deleted} clips supprimés, {result.FreedBytes / 1048576.0:0} Mo libérés.");
+                    if (!result.OverLimit) _warnedStorage = false;
+                    else if (!_warnedStorage)
+                    {
+                        _warnedStorage = true;
+                        Notify(Text.StorageFull, OverlayTone.Problem, 6);
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn("purge", $"Interrompue : {e.Message}");
+            }
+        }, null);
+    }
+
+    public void OpenInterface()
+    {
+        if (!InterfaceWindow.Open()) Notify(Text.InterfaceFailed, OverlayTone.Problem, 4);
+    }
+
+    private bool IsIdle => !InterfaceWindow.IsOpen && _idleSince != long.MaxValue && Clock.Now - _idleSince > IdleBeforeUpdate.Ticks && _clips.WaitIdle(TimeSpan.Zero);
 
     private void MaintainUpdates()
     {
