@@ -17,7 +17,12 @@ internal sealed class AudioSession : IDisposable
     /// <summary>Retard de traitement : le temps que toutes les sources aient livré le même instant.</summary>
     private static readonly long Delay = Clock.Seconds(0.15);
     private static readonly long RetryInterval = Clock.Seconds(3);
-    private const int PumpMs = 40;
+
+    /// <summary>
+    /// La capture par programme ne garde qu'environ 30 ms en attente, sans prévenir quand elle déborde :
+    /// relever plus rarement perd du son.
+    /// </summary>
+    private const int PumpMs = 10;
     private const int MaxBehindFrames = AudioFormat.Rate * 2;
     private const int TrackBitrate = 160_000, VoiceBitrate = 96_000;
 
@@ -120,7 +125,7 @@ internal sealed class AudioSession : IDisposable
     private static void Report(Source source)
     {
         var line = source.Timeline;
-        if (line.Breaks + line.Corrections == 0) return;
+        if (line.Delivered == 0) return;
         double received = 100.0 * line.Delivered / Math.Max(1, line.Delivered + Math.Max(0, line.Skipped));
         string text = $"{Label(source.Role)} : {received:0.0} % du son reçu, {line.Breaks} reprises ({line.Skipped / 48.0:+0;-0} ms au total), {source.Reader?.Gaps ?? 0} trous signalés par Windows, " +
                       $"{line.Corrections} corrections d'horloge, tremblement maximal {line.WorstJitter / 48.0:0} ms";

@@ -1,4 +1,4 @@
-# Tests à faire sur un vrai PC · version 0.2.0
+# Tests à faire sur un vrai PC · version 0.2.1
 
 La CI vérifie ce qui peut l'être sur une machine sans carte graphique ni carte son. Le reste demande un vrai PC de jeu : c'est cette liste.
 

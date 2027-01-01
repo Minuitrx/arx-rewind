@@ -125,6 +125,8 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
             Quit(agent);
         }
         Check("Aucune erreur dans le journal après les deux passes", !ReadLog().Contains(" ERREUR "));
+        var received = System.Text.RegularExpressions.Regex.Matches(ReadLog(), @"(Jeu|Discord) : (\d+)[.,]\d % du son reçu").Select(m => int.Parse(m.Groups[2].Value)).ToList();
+        Check($"Le son arrive en entier ({string.Join(", ", received.Select(r => $"{r} %"))})", received.Count > 0 && received.All(r => r >= 97));
     }
 
     /// <summary>L'interface installée : bibliothèque, éditeur, export sans perte, fermeture complète.</summary>
