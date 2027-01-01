@@ -384,6 +384,65 @@ public class ScreenTests
     });
 
     [Fact]
+    public Task Les_freezes_se_voient_sur_la_timeline() => Stage.Run(async () =>
+    {
+        // Une partie à 144 images par seconde, un peu irrégulière, avec deux arrêts.
+        var file = ClipFile.Scan(Stage.Clips)[0];
+        var random = new Random(5);
+        var frames = new List<Arx.Core.Frames.Frame>();
+        bool first = false, second = false;
+        for (double t = 0; t < 12;)
+        {
+            double ms = 6.9 + random.NextDouble() * 1.4 + (t is > 8 and < 9.5 ? 5 : 0);
+            if (t > 3.2 && !first) (ms, first) = (420, true);
+            if (t > 6.5 && !second) (ms, second) = (95, true);
+            t += ms / 1000;
+            frames.Add(new(Arx.Core.Util.Clock.Seconds(t), (float)ms, 1));
+        }
+        var store = new Arx.Core.Frames.FrameStore(AppPaths.Frames);
+        store.Save(file.Key, Arx.Core.Frames.FrameTrack.From(frames, 0, 12));
+        try
+        {
+            var studio = Stage.NewStudio();
+            var window = Stage.Open(studio);
+            window.OpenEditor(file);
+            await Stage.Until(() => window.Page is EditorPage);
+            var page = (EditorPage)window.Page!;
+            await Stage.Until(() => Stage.All<Image>(page).First().Source is not null);
+            await Stage.Settle(900);
+            Assert.Contains(Stage.All<TextBlock>(page), t => t.Text == "2 freezes");
+            Stage.All<Button>(page).First(b => b.Content is TextBlock { Text: { } text } && text.Contains("420 ms")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Stage.Settle(700);
+            Assert.InRange(page.At, 2.6, 2.8);
+            page.SeekTo(3.4);
+            await Stage.Settle(700);
+            await Stage.Picture(window, "fluidite");
+
+            // Sans mesure, ni graphe ni section.
+            store.Forget(file.Key);
+            window.ShowLibrary();
+            await Stage.Settle(300);
+            window.OpenEditor(file);
+            await Stage.Until(() => window.Page is EditorPage);
+            await Stage.Settle(300);
+            Assert.DoesNotContain(Stage.All<TextBlock>(window), t => t.IsEffectivelyVisible && t.Text == "Fluidité");
+
+            studio.Change(s => s with { MeasureFrames = true });
+            window.ShowSettings();
+            await Stage.Settle(300);
+            ((SettingsPage)window.Page!).GoTo("Fluidité");
+            await Stage.Settle(500);
+            await Stage.Picture(window, "fluidite-reglages");
+            Stage.Click(window, "Autoriser");
+            await Stage.Settle(300);
+            Assert.True(studio.Current.FramesAllowed);
+            Assert.Contains(Stage.All<TextBlock>(window), t => t.Text?.StartsWith("C'est autorisé") == true);
+            window.Close();
+        }
+        finally { store.Forget(file.Key); }
+    });
+
+    [Fact]
     public Task Un_best_of_est_propose_puis_se_modifie() => Stage.Run(async () =>
     {
         string music = Path.Combine(Directory.CreateTempSubdirectory("arx-musique-").FullName, "Nuit blanche.m4a");

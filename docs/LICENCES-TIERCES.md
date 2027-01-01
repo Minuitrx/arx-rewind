@@ -20,6 +20,7 @@
 | Silero VAD (`silero_vad.onnx`) | MIT | https://github.com/snakers4/silero-vad |
 | SharpCompress 1.0.0 | MIT | https://github.com/adamhathcock/sharpcompress |
 | Modèle Parakeet TDT 0.6B v3 de NVIDIA, converti en ONNX 8 bits par le projet sherpa-onnx. Téléchargé à la demande, absent de l'installateur | CC BY 4.0 | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 |
+| PresentMon 2.3.1 (`PresentMon.exe`, non modifié) | MIT, © 2017-2024 Intel Corporation | https://github.com/GameTechDev/PresentMon |
 | Velopack 1.2.161 | MIT | https://github.com/velopack/velopack |
 | .NET 10 et projections du SDK Windows (C#/WinRT) | MIT | https://github.com/dotnet/runtime et https://github.com/microsoft/CsWinRT |
 

@@ -34,6 +34,15 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport("pdh")]
     public static partial int PdhCloseQuery(nint query);
+
+    [LibraryImport("advapi32", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint ControlTraceW(ulong handle, string session, void* properties, uint control);
+
+    [LibraryImport("netapi32")]
+    public static partial uint NetLocalGroupAddMembers(char* server, char* group, uint level, void** members, uint count);
+
+    [LibraryImport("netapi32")]
+    public static partial uint NetLocalGroupDelMembers(char* server, char* group, uint level, void** members, uint count);
 }
 
 public sealed class WindowsApiException(string operation, HRESULT code)

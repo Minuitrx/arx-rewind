@@ -92,6 +92,12 @@ public sealed record Settings
     /// <summary>Pseudos et noms que le bouclier de partage doit chercher dans l'image.</summary>
     public string[] PrivateNames { get; init; } = [];
 
+    /// <summary>Mesure des images par seconde. Éteinte au départ : Windows demande une autorisation.</summary>
+    public bool MeasureFrames { get; init; }
+
+    /// <summary>L'autorisation vient d'être donnée : elle agit à la prochaine ouverture de la session Windows.</summary>
+    public bool FramesAllowed { get; init; }
+
     /// <summary>Dernière musique choisie pour un best-of.</summary>
     public string? BestOfMusic { get; init; }
 

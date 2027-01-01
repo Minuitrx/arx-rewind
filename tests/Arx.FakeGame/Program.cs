@@ -17,7 +17,7 @@ if (chat)
     Thread.Sleep(Timeout.Infinite);
     return;
 }
-using var window = new GameWindow();
+using MessageWindow window = args.Contains("--direct3d") ? new DirectGame() : new GameWindow();
 MessageWindow.RunLoop();
 
 internal sealed unsafe class GameWindow : MessageWindow

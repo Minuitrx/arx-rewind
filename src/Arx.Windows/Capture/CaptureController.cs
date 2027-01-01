@@ -79,6 +79,9 @@ public sealed class CaptureController : IReplaySource, IDisposable
     public string? LastUnknownExe { get; private set; }
 
     /// <summary>Fichier du jeu capturé en ce moment, ou nul.</summary>
+    /// <summary>Processus du jeu filmé. Zéro pour le bureau ou entre deux captures.</summary>
+    public uint CurrentGameProcess => _session?.Target.ProcessId ?? 0;
+
     public string? CurrentGameExe => _session?.Target.Exe is { Length: > 0 } exe ? exe : null;
 
     public ReplayBuffer? Buffer { get { lock (_gate) return _buffer; } }

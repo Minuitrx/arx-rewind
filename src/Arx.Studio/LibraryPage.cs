@@ -115,6 +115,7 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     {
         _files = ClipFile.Scan(_studio.ClipsFolder);
         if (_files.Count > 0) _studio.Speech.Transcripts.Keep(_files.Select(f => f.Key));
+        if (_files.Count > 0) new Arx.Core.Frames.FrameStore(Core.Config.AppPaths.Frames).Keep(_files.Select(f => f.Key));
         _studio.Speech.Queue(_files);
         Summarize();
         Propose();
@@ -302,6 +303,7 @@ internal sealed class LibraryPage : DockPanel, IDisposable
         if (!_studio.Services.Recycle(file.Path)) return;
         _studio.Library.Forget(file.Key);
         _studio.Speech.Transcripts.Forget(file.Key);
+        new Arx.Core.Frames.FrameStore(Core.Config.AppPaths.Frames).Forget(file.Key);
         Reload();
     });
 

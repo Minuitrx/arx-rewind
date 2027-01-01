@@ -41,7 +41,7 @@ internal sealed class SettingsPage : UserControl, IDisposable
     {
         (string Title, Control Section)[] sections =
         [
-            (_text.SecClips, Clips()), (_text.SecVideo, Video()), (_text.SecSound, Sound()), (_text.SecVoice, Voice()), (_text.SecSpeech, Speech()), (_text.SecGames, Games()),
+            (_text.SecClips, Clips()), (_text.SecVideo, Video()), (_text.SecSound, Sound()), (_text.SecVoice, Voice()), (_text.SecSpeech, Speech()), (_text.Smoothness, Smoothness()), (_text.SecGames, Games()),
             (_text.SecStorage, Storage()), (_text.SecShare, Sharing()), (_text.SecGeneral, General()), (_text.SecHelp, Help()),
         ];
         var page = Look.Column(34, [.. sections.Select(x => x.Section)]);
@@ -161,6 +161,38 @@ internal sealed class SettingsPage : UserControl, IDisposable
             Row(_text.VoiceLanguage, Look.Choice([(UiLanguage.Auto, _text.Automatic), (UiLanguage.French, "Français"), (UiLanguage.English, "English")], Now.VoiceLanguage, l => { Change(x => x with { VoiceLanguage = l }); ShowCommands(); })),
             Row(_text.VoicePhrases, phrases, _text.VoicePhrasesHint),
             commands);
+    }
+
+    // Fluidité
+
+    private readonly ContentControl _frames = new();
+
+    private Control Smoothness()
+    {
+        ShowFrames();
+        return Section(_text.Smoothness,
+            Toggle(_text.MeasureFrames, Now.MeasureFrames, on => { Change(x => x with { MeasureFrames = on }); ShowFrames(); }, _text.MeasureFramesHint),
+            _frames);
+    }
+
+    private void ShowFrames()
+    {
+        bool ready = _studio.Services.CanMeasureFrames;
+        _frames.IsVisible = Now.MeasureFrames || ready && Now.FramesAllowed;
+        if (ready) _frames.Content = Now.FramesAllowed ? Row(_text.FramesReady, Look.Button(_text.FramesForbid, () => AllowFrames(false))) : Look.Wrapped(_text.FramesReady);
+        else
+        {
+            var allow = Look.Button(_text.FramesAllow, () => AllowFrames(true), "raised");
+            allow.HorizontalAlignment = HorizontalAlignment.Left;
+            _frames.Content = Look.Column(12, Look.Wrapped(Now.FramesAllowed ? _text.FramesLogOff : _text.FramesNeedRights, 13, Look.Ink), allow);
+        }
+    }
+
+    private async void AllowFrames(bool allow)
+    {
+        if (!await _studio.Services.AllowFramesAsync(allow)) _window.Toast(_text.FramesRefused);
+        else Change(x => x with { FramesAllowed = allow });
+        ShowFrames();
     }
 
     // Recherche par la parole

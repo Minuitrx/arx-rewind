@@ -28,6 +28,8 @@ internal static class Program
             case Updates.InstallArgument when args.Length > 1 && int.TryParse(args[1], out int agent):
                 Log.Open(AppPaths.Logs, "maj");
                 return Updates.RunInstall(agent);
+            case StartArguments.AllowFrames or StartArguments.ForbidFrames when args.Length > 1:
+                return Arx.Windows.Diagnostics.FrameTracing.Change(args[1], args[0] == StartArguments.AllowFrames) ? 0 : 1;
             case StartArguments.Quit:
                 return AgentWindow.Send(AgentCommand.Quit) ? 0 : 1;
             case StartArguments.Clip:

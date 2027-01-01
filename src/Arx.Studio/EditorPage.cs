@@ -65,6 +65,8 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
         _player.Failed += errors => Log.Warn("aperçu", errors.Trim());
         _timeline.Seek += source => SeekTo(StartOf(_selected) + (source - _parts[_selected].In) / _parts[_selected].Speed);
         _timeline.Trimmed += Trim;
+        _timeline.FramesTitle = _text.FrameTimes;
+        _timeline.Milliseconds = _text.Milliseconds;
         _shieldView.Drawn += AddZone;
 
         Children.Add(Header());
@@ -91,6 +93,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
     };
 
     internal PreviewPlayer Player => _player;
+    internal double At => _position;
 
     // Mise en page
 
@@ -132,8 +135,10 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
     {
         var caption = new TextBox { PlaceholderText = _text.TextHint, MaxLength = 80 };
         caption.TextChanged += (_, _) => { _caption = caption.Text ?? ""; RenderCaption(); Changed(); };
+        _smoothness = Section(_text.Smoothness, _framesHost);
+        _smoothness.IsVisible = false;
         var content = Look.Column(22,
-            Section(_text.Speed, _speedHost), Section(_text.Volume, _soundHost), Section(_text.Framing, _framingHost), Section(_text.Pov, _povHost), Section(_text.Music, _musicHost),
+            _smoothness, Section(_text.Speed, _speedHost), Section(_text.Volume, _soundHost), Section(_text.Framing, _framingHost), Section(_text.Pov, _povHost), Section(_text.Music, _musicHost),
             Section(_text.TextLabel, Look.Column(6, caption, Look.Wrapped(_text.TextWhen))), Section(_text.Subtitles, _subtitleHost), Section(_text.Shield, _shieldHost));
         content.Margin = new Thickness(20, 8, 24, 24);
         return new Border { Width = 288, Child = new ScrollViewer { Content = content }, BorderBrush = Look.Line, BorderThickness = new Thickness(1, 0, 0, 0) };
@@ -371,6 +376,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
         int load = ++_load;
         var part = _parts[_selected];
         _timeline.SetWave([]);
+        LoadFrames(part);
         _timeline.SetMarks(ClipFile.FromPath(part.Path) is { } source ? new MarkStore(AppPaths.Marks).For(source.Key) : []);
         try
         {

@@ -70,6 +70,12 @@ Pour donner ta vue à un ami : **Envoyer ma vue à un ami**, puis Ctrl+V dans Di
 
 Après au moins 3 clips, la bibliothèque le propose. Choisis une durée et une musique de ton PC, puis retouche ce que tu veux dans l'éditeur.
 
+### Voir tes freezes
+
+Active **Réglages › Fluidité › Mesurer les FPS en jeu**, puis **Autoriser**. Windows demande une confirmation d'administrateur, une seule fois. Ferme ta session Windows et rouvre-la. Tes prochains clips auront leur graphe sous la timeline.
+
+Si un autre outil de mesure tourne (CapFrameX, FrameView…), éteins-le : ils peuvent se gêner.
+
 ### Cacher tes infos privées
 
 Dans l'éditeur, section **Infos privées** : **Chercher dans l'image**. ARX REWIND repère les e-mails, les adresses IP, les notifications Discord de Windows et les pseudos de ta liste (**Réglages › Partage**). Tu choisis **Flouter** ou **Laisser** pour chaque zone. **Tracer une zone** cache tout le reste.

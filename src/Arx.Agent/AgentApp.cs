@@ -4,6 +4,7 @@ using Arx.Core;
 using Arx.Core.Clips;
 using Arx.Core.Config;
 using Arx.Core.Input;
+using Arx.Core.Frames;
 using Arx.Core.Library;
 using Arx.Core.Replay;
 using Arx.Core.Util;
@@ -51,6 +52,7 @@ internal sealed class AgentApp : IDisposable
     private bool _warnedStorage;
     private int _ticks;
     private bool _closed;
+    private readonly FrameProcess _frames = new(new FrameStore(AppPaths.Frames), AppPaths.LiveFrames);
     private VoiceStatus _voiceStatus;
     private bool _warnedVoice;
     private volatile string? _lastFile;
@@ -73,6 +75,7 @@ internal sealed class AgentApp : IDisposable
 
         var journal = new ClipJournal(AppPaths.Pending);
         RemoveOldSegments(journal);
+        RemoveOldFrames();
 
         _window = new AgentWindow { BuildMenu = () => new AgentMenu(this).Build() };
         _capture = new CaptureController(settings, new CaptureFolders(AppPaths.Buffer, ClipsFolder), () => Text.DesktopName);
@@ -108,6 +111,12 @@ internal sealed class AgentApp : IDisposable
         {
             Log.Warn("buffer", $"Nettoyage du tampon impossible : {e.Message}");
         }
+    }
+
+    private static void RemoveOldFrames()
+    {
+        try { if (Directory.Exists(AppPaths.LiveFrames)) Directory.Delete(AppPaths.LiveFrames, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("fluidité", e.Message); }
     }
 
     private void Connect()
@@ -264,6 +273,13 @@ internal sealed class AgentApp : IDisposable
         Notify(Text.VoiceProblem, OverlayTone.Problem, 5);
     }
 
+    private void UpdateHelpers()
+    {
+        if (_closed) return;
+        UpdateVoice();
+        _frames.Keep(_settings.Current.MeasureFrames && _capture.Status.State != CaptureState.Idle, _capture.CurrentGameProcess);
+    }
+
     /// <summary>Écoute seulement pendant une partie.</summary>
     private void UpdateVoice()
     {
@@ -329,6 +345,7 @@ internal sealed class AgentApp : IDisposable
     {
         _lastFile = path;
         if (ClipFile.FromPath(path) is not { } file) return;
+        _frames.Attach(file.Key, startUtc, seconds);
         try
         {
             int count = _marks.Attach(file.Key, game, startUtc, seconds);
@@ -352,7 +369,7 @@ internal sealed class AgentApp : IDisposable
     {
         if (status.State != CaptureState.Idle) _idleSince = long.MaxValue;
         else if (_idleSince == long.MaxValue) _idleSince = Clock.Now;
-        UpdateVoice();
+        UpdateHelpers();
     }
 
     private void UpdateTray(CaptureStatus status)
@@ -400,7 +417,7 @@ internal sealed class AgentApp : IDisposable
         if (before.StartWithWindows != after.StartWithWindows)
             WindowsIntegration.SetAutostart(after.StartWithWindows, StartArguments.Quiet);
         if (after.StorageLimitGb > 0 && before.StorageLimitGb != after.StorageLimitGb) FreeSpace();
-        _window.Post(UpdateVoice);
+        _window.Post(UpdateHelpers);
         Log.Info("réglages", $"{after}");
     }
 
@@ -436,7 +453,7 @@ internal sealed class AgentApp : IDisposable
             Log.Info("mesure", $"RAM privée {sample.PrivateWorkingSetMb:0.0} Mo, engagée {sample.CommittedMb:0.0} Mo, " +
                                $"objets .NET {GC.GetTotalMemory(false) / 1048576.0:0.0} Mo, CPU {sample.CpuPercent:0.00} %");
         }
-        UpdateVoice();
+        UpdateHelpers();
         MaintainUpdates();
     }
 
@@ -562,6 +579,7 @@ internal sealed class AgentApp : IDisposable
         if (!_clips.WaitIdle(TimeSpan.FromSeconds(60))) Log.Warn("agent", "Sauvegardes inachevées : reprise au prochain lancement.");
         _capture.Dispose();
         _clips.Dispose();
+        _frames.Dispose();
         _capture.ReleaseBuffer();
         _meter.Dispose();
         _window.Dispose();

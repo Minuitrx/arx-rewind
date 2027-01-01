@@ -181,6 +181,26 @@ internal sealed class UiText(bool french)
     public string PlayerName => T("Ton pseudo", "Your name");
     public string PlayerNameHint => T("Écrit dans les clips que tu envoies à tes amis depuis Points de vue.", "Written in the clips you send to friends from Points of view.");
 
+    // Fluidité
+    public string Smoothness => T("Fluidité", "Smoothness");
+    public string FrameTimes => T("Temps de chaque image", "Frame times");
+    public string AverageFps => T("Moyenne", "Average");
+    public string LowFps => T("1 % bas", "1% low");
+    public string LowFpsHint => T("99 images sur 100 vont au moins à cette vitesse.", "99 frames out of 100 are at least this fast.");
+    public string WorstFrame => T("Pire image", "Worst frame");
+    public string Milliseconds(double ms) => ms < 100 ? FormattableString.Invariant($"{ms:0.0} ms").Replace(".", IsFrench ? "," : ".") : $"{ms:0} ms";
+    public string NoFreeze => T("Aucun freeze dans ce clip.", "No freeze in this clip.");
+    public string FreezeCount(int count) => count == 1 ? "1 freeze" : $"{count} freezes";
+    public string GoToFreeze => T("Aller juste avant ce freeze", "Jump to just before this freeze");
+    public string MeasureFrames => T("Mesurer les FPS en jeu", "Measure FPS in game");
+    public string MeasureFramesHint => T("Garde le temps de chaque image avec tes clips, pour voir les freezes dans l'éditeur. Rien n'entre dans le jeu.", "Keeps every frame time with your clips, to see freezes in the editor. Nothing enters the game.");
+    public string FramesNeedRights => T("Windows réserve cette mesure à un groupe d'utilisateurs. Un clic t'y ajoute, Windows te demande de confirmer. ARX REWIND, lui, ne tourne jamais en administrateur.", "Windows keeps this measure for a group of users. One click adds you to it, and Windows asks you to confirm. ARX REWIND itself never runs as administrator.");
+    public string FramesAllow => T("Autoriser", "Allow");
+    public string FramesLogOff => T("C'est autorisé. Ferme ta session Windows puis rouvre-la : la mesure marchera ensuite.", "Allowed. Sign out of Windows and back in: measuring will work after that.");
+    public string FramesReady => T("Autorisé par Windows.", "Allowed by Windows.");
+    public string FramesForbid => T("Retirer l'autorisation", "Remove permission");
+    public string FramesRefused => T("Windows n'a pas donné l'autorisation.", "Windows did not give permission.");
+
     // Musique et best-of
     public string Music => T("Musique", "Music");
     public string AddMusic => T("Ajouter une musique", "Add music");

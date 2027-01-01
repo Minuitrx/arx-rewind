@@ -42,6 +42,12 @@ internal interface ISystemServices
     /// <summary>Un jeu tourne : toute analyse lourde doit attendre.</summary>
     bool GameRunning { get; }
 
+    /// <summary>Windows laisse ce compte mesurer les images des jeux.</summary>
+    bool CanMeasureFrames { get; }
+
+    /// <summary>Donne ou retire ce droit. Windows demande une confirmation. Faux si elle est refusée.</summary>
+    Task<bool> AllowFramesAsync(bool allow);
+
     /// <summary>Lecture du texte dans une image. Nul si Windows ne sait pas le faire.</summary>
     ITextReader? OpenTextReader();
 
@@ -71,6 +77,8 @@ internal sealed class PortableServices(bool french = true) : ISystemServices
     public bool ExportLogs() => false;
     public bool OpenMeasure() => false;
     public bool GameRunning { get; set; }
+    public bool CanMeasureFrames { get; set; }
+    public Task<bool> AllowFramesAsync(bool allow) => Task.FromResult(true);
     public ITextReader? Reader { get; set; }
     public ITextReader? OpenTextReader() => Reader;
     public Func<ISpeechEngine>? Speech { get; set; }

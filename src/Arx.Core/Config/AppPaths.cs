@@ -18,6 +18,8 @@ public static class AppPaths
     public static string Transcripts => Path.Combine(Root, "paroles");
     public static string SpeechModel => Path.Combine(Root, "modele-parole");
     public static string Subtitles => Path.Combine(Root, "sous-titres");
+    public static string Frames => Path.Combine(Root, "fluidite");
+    public static string LiveFrames => Path.Combine(Root, "fluidite-en-cours");
     public static string UpdateState => Path.Combine(Root, "maj.txt");
 
     public static string DefaultClips

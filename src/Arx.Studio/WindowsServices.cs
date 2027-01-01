@@ -21,6 +21,27 @@ internal sealed class WindowsServices : ISystemServices
     public bool ExportLogs() => AgentWindow.Send(AgentCommand.ExportLogs);
     public bool OpenMeasure() => AgentWindow.Send(AgentCommand.Measure);
     public bool GameRunning => AgentWindow.IsPlaying();
+    public bool CanMeasureFrames => Arx.Windows.Diagnostics.FrameTracing.Allowed;
+
+    public async Task<bool> AllowFramesAsync(bool allow)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ArxRewind.exe"),
+                [allow ? "--autoriser-fps" : "--retirer-fps", Arx.Windows.Diagnostics.FrameTracing.CurrentUser]) { UseShellExecute = true, Verb = "runas" });
+            if (process is null) return false;
+            await process.WaitForExitAsync();
+            Log.Info("fluidité", $"Autorisation {(allow ? "demandée" : "retirée")} : code {process.ExitCode}");
+            return process.ExitCode == 0;
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            // 1223 : la personne a répondu non à Windows.
+            Log.Info("fluidité", $"Autorisation refusée : {e.Message}");
+            return false;
+        }
+    }
+
     public ITextReader? OpenTextReader() => SystemTextReader.TryOpen();
 
     public async Task<string[]?> UnknownVoiceWordsAsync(string[] words)

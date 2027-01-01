@@ -1,4 +1,4 @@
-# Tests à faire sur un vrai PC · version 0.7.0
+# Tests à faire sur un vrai PC · version 0.8.0
 
 La CI vérifie ce qui peut l'être sur une machine sans carte graphique ni carte son. Le reste demande un vrai PC de jeu : c'est cette liste.
 
@@ -23,6 +23,7 @@ Si un test échoue, note son numéro et continue.
 | Paroles : deux voix de synthèse, retrouvées au bon instant | **Paroles : de vraies voix, des cris, de l'argot** |
 | Multi-POV : deux joueurs simulés, calés à moins de 30 ms | **Multi-POV : une vraie conversation Discord** |
 | Best-of : clips et rythmes de synthèse | **Best-of : une vraie soirée, une vraie musique** |
+| FPS : un programme Direct3D figé exprès, retrouvé au bon instant | **FPS : un vrai jeu, et l'autorisation sur un compte normal** |
 | | Le son de l'aperçu, le collage dans Discord |
 | RAM de l'agent sous 150 Mo, sans pilote graphique | La même RAM avec un pilote graphique |
 
@@ -152,13 +153,27 @@ Il faut au moins 3 clips de la même soirée, et un fichier de musique.
 - [ ] Raccourcis un plan, puis **Caler les coupes sur le rythme** : tout retombe en place
 - [ ] La musique s'éteint doucement à la fin de l'export
 
+## 13. Les FPS et les freezes
+
+Ce test demande le mot de passe ou l'accord d'un administrateur du PC. Il ajoute ton compte à un groupe Windows. Sur le PC d'un ami, demande-lui d'abord.
+
+1. **Réglages › Fluidité** : active la mesure, puis **Autoriser**. Accepte la demande de Windows.
+2. Ferme la session Windows et rouvre-la.
+3. Joue quelques minutes, puis F8. Ouvre le clip.
+
+- [ ] Le graphe est là, sous la timeline
+- [ ] La moyenne ressemble au compteur du jeu : ______ contre ______
+- [ ] Un freeze ressenti en jeu apparaît en orange au bon endroit
+- [ ] FPS du jeu sans la mesure : ______, avec : ______
+- [ ] **Retirer l'autorisation** marche, si c'est le PC d'un ami
+
 Exporte les journaux maintenant, avant de quitter le PC de ton ami.
 
 ---
 
 # Partie B · sur ton PC
 
-## 13. Anti-cheat
+## 14. Anti-cheat
 
 Commence par le jeu ou le compte auquel tu tiens le moins.
 
@@ -166,7 +181,7 @@ Commence par le jeu ou le compte auquel tu tiens le moins.
 - [ ] F8 y fonctionne, l'image du clip n'est pas noire et le son du jeu est là
 - [ ] Même chose avec Easy Anti-Cheat ou BattlEye, si tu en as un
 
-## 14. Impact sur les FPS
+## 15. Impact sur les FPS
 
 Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
@@ -177,27 +192,27 @@ Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
 - [ ] Aucune saccade nouvelle quand tu appuies sur F8
 
-## 15. Affichage
+## 16. Affichage
 
 - [ ] **Plein écran exclusif** : F8 fait un clip avec la bonne image
 - [ ] **Alt+Tab** pendant une partie : au retour, le clip suivant fonctionne
 - [ ] Jeu en **fenêtre** : ni la barre de titre ni le bureau dans le clip
 - [ ] Écran en **HDR** : couleurs ni délavées ni brûlées
 
-## 16. Son, cas particuliers
+## 17. Son, cas particuliers
 
 - [ ] Branche ou débranche le casque en pleine partie : le clip suivant a du son
 - [ ] Lance Discord **après** le jeu : sa piste se remplit en quelques secondes
 - [ ] **Appuyer pour parler** : ta voix n'est là que touche enfoncée, début du mot compris
 - [ ] **Réduction de bruit** : le souffle baisse, ta voix reste naturelle
 
-## 17. Bibliothèque
+## 18. Bibliothèque
 
 - [ ] Passe la souris sur une vignette : le clip défile
 - [ ] Favori, titre et tags sont encore là après avoir fermé la fenêtre
 - [ ] Supprimer envoie bien le fichier à la corbeille
 
-## 18. Longue durée
+## 19. Longue durée
 
 - [ ] Session de 2 h ou plus : F8 marche encore, son toujours calé, RAM stable
 - [ ] Mise en veille avec le jeu ouvert, réveil, 1 minute de jeu, F8 : clip correct

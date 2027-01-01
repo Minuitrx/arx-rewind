@@ -17,6 +17,9 @@ mkdir -p artifacts/app/voix
 cp -r third_party/voix/fr third_party/voix/en artifacts/app/voix/
 # La transcription. Son modèle n'est pas ici : il se télécharge depuis les réglages.
 cp artifacts/publication/texte/ArxTexte.exe artifacts/publication/texte/onnxruntime.dll artifacts/publication/texte/sherpa-onnx-c-api.dll artifacts/publication/texte/silero_vad.onnx artifacts/app/
+# La mesure des images par seconde. Il ne tourne que si elle est activée, pendant une partie.
+bash build/get-presentmon.sh
+cp third_party/presentmon/PresentMon.exe artifacts/app/
 cp docs/Apache-2.0.txt artifacts/app/licences/
 cp docs/LICENCES-TIERCES.md artifacts/app/licences/
 

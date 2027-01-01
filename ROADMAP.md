@@ -1,6 +1,6 @@
 # Feuille de route
 
-Les jalons 1 à 9 ont été enchaînés sans essai sur un vrai PC de jeu : cet essai reste à faire ([TESTS_PC.md](TESTS_PC.md)).
+Les jalons 1 à 10 ont été enchaînés sans essai sur un vrai PC de jeu : cet essai reste à faire ([TESTS_PC.md](TESTS_PC.md)).
 
 Légende : ✅ écrit et vérifié en CI · 🖥️ à confirmer sur PC · ⏳ pas commencé
 
@@ -15,7 +15,7 @@ Légende : ✅ écrit et vérifié en CI · 🖥️ à confirmer sur PC · ⏳ p
 | **7. Recherche par la parole** | Transcription hors ligne après la partie, recherche au mot près, sous-titres animés | 🖥️ Mesures et choix dans [docs/PAROLES.md](docs/PAROLES.md) |
 | **8. Best-of auto** | Montage proposé en fin de session, calé sur une musique importée, entièrement modifiable | 🖥️ Méthode et limites dans [docs/BEST-OF.md](docs/BEST-OF.md) |
 | **9. Bouclier de partage** | OCR avant export (e-mails, IP, notifications, pseudos), floutage validé zone par zone | 🖥️ Fait avant le jalon 6 : c'est la fonction la plus nouvelle |
-| **10. Télémétrie** | FPS et frametime via ETW / PresentMon, graphe sur la timeline | ⏳ |
+| **10. Télémétrie** | FPS et frametime via ETW / PresentMon, graphe sur la timeline | 🖥️ Demande une autorisation Windows, une seule fois |
 
 [DIFFERENCIATION.md](DIFFERENCIATION.md) compare ces fonctions avec Medal, Outplayed, SteelSeries Moments, NVIDIA et AMD. Il propose de faire passer le bouclier de partage et la recherche par la parole avant le Multi-POV.
 

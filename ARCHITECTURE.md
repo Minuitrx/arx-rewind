@@ -124,6 +124,16 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 - **Son** : toujours celui du clip principal.
 - Les fichiers reçus sont lus par FFmpeg, jamais exécutés. Le pseudo qu'ils contiennent est raccourci et seulement affiché.
 
+## La mesure des images
+
+- **PresentMon**, l'outil ouvert d'Intel (MIT), tourne à côté du jeu pendant la partie. Il écoute les événements que Windows publie à chaque image (ETW). Aucun code n'entre dans le jeu.
+- **Droits** : Windows réserve ces événements aux administrateurs et au groupe « Utilisateurs du journal de performances ». L'application reste sans droits. Elle demande une fois à ajouter la personne au groupe, et sait l'en retirer. Le droit compte à la prochaine ouverture de session.
+- **Mémoire** : les images s'écrivent sur le disque au fil de l'eau, 16 octets chacune. L'agent n'accumule rien.
+- **Calage** : chaque image porte l'heure de l'horloge du PC, la même que celle des clips.
+- **Freeze** : une image d'au moins 50 ms, et trois fois plus longue que d'habitude. Un jeu bloqué à 30 images par seconde n'en compte donc pas à chaque image.
+- **Arrêt** : la session de traçage appartient à Windows et survivrait à un programme tué. L'agent la ferme lui-même.
+- **Graphe** : chaque colonne montre la pire image de sa tranche. Une moyenne cacherait les freezes.
+
 ## Le best-of automatique
 
 - **Le son seulement** : chaque piste est lue au fil de l'eau, sans être gardée en mémoire. Un volume tous les quarts de seconde suffit.

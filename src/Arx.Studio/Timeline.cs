@@ -1,4 +1,6 @@
+using System.Globalization;
 using Arx.Core.Editing;
+using Arx.Core.Frames;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -14,12 +16,14 @@ namespace Arx.Studio;
 internal sealed class Timeline : Control
 {
     private enum Grip { None, Start, End, Head }
-    private const double Pad = 14, Orbit = 10, StripTop = 24, StripHeight = 58, WaveHeight = 34;
+    private const double Pad = 14, Orbit = 10, StripTop = 24, StripHeight = 58, WaveHeight = 34, GraphHeight = 40, GraphTop = StripTop + StripHeight + WaveHeight + 26;
     private EditPart? _part;
     private Preview? _strip;
     private float[] _wave = [];
     private double[] _marks = [];
+    private FrameTrack? _frames;
     private double _head;
+    private double? _pointed;
     private Grip _grip;
 
     public Timeline()
@@ -58,6 +62,17 @@ internal sealed class Timeline : Control
         _marks = marks;
         InvalidateVisual();
     }
+
+    /// <summary>Temps de chaque image, mesuré en jeu. Nul : pas de graphe, et pas de place perdue.</summary>
+    public void SetFrames(FrameTrack? frames)
+    {
+        _frames = frames;
+        Height = frames is null ? StripTop + StripHeight + WaveHeight + 6 : GraphTop + GraphHeight + 6;
+        InvalidateVisual();
+    }
+
+    public string FramesTitle { get; set; } = "";
+    public Func<double, string> Milliseconds { get; set; } = ms => $"{ms:0} ms";
 
     public void SetHead(double seconds)
     {
@@ -103,6 +118,8 @@ internal sealed class Timeline : Control
             }
         }
 
+        if (_frames is not null) Graph(context, left, right, start, end);
+
         var veil = new SolidColorBrush(Colors.Black, 0.68);
         context.FillRectangle(veil, new Rect(left - 1, StripTop, Math.Max(0, start - left + 1), StripHeight));
         context.FillRectangle(veil, new Rect(end, StripTop, Math.Max(0, right - end + 1), StripHeight));
@@ -117,8 +134,76 @@ internal sealed class Timeline : Control
             context.DrawLine(new Pen(Look.Ink, 2, lineCap: PenLineCap.Round), new Point(x, Orbit - 5), new Point(x, Orbit + 5));
         }
         if (head > start) context.DrawLine(new Pen(Look.Accent, 1.5), new Point(Math.Clamp(start, left, right), Orbit), new Point(head, Orbit));
-        context.DrawLine(new Pen(Look.Accent, 1.5), new Point(head, Orbit), new Point(head, StripTop + StripHeight + WaveHeight + 4));
+        context.DrawLine(new Pen(Look.Accent, 1.5), new Point(head, Orbit), new Point(head, _frames is null ? StripTop + StripHeight + WaveHeight + 4 : GraphTop + GraphHeight));
         context.DrawEllipse(Look.Accent, new Pen(Look.Void, 3), new Point(head, Orbit), 7, 7);
+    }
+
+    /// <summary>
+    /// Temps de chaque image : plus c'est haut, plus c'est lent. Chaque colonne montre la pire image qu'elle
+    /// contient, et les freezes sont en orange.
+    /// </summary>
+    private void Graph(DrawingContext context, double left, double right, double start, double end)
+    {
+        var frames = _frames!;
+        double top = GraphTop, bottom = GraphTop + GraphHeight, cap = Math.Max(1000 / 30.0, frames.Median * 4), length = _part!.Media.Seconds;
+        double Y(double ms) => bottom - Math.Min(1, ms / cap) * GraphHeight;
+        void Write(string text, double x, double y, IBrush brush, bool fromRight = false)
+        {
+            var words = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 11, brush);
+            context.DrawText(words, new Point(fromRight ? x - words.Width : x, y));
+        }
+
+        context.DrawLine(new Pen(Look.Line, 1), new Point(left, bottom), new Point(right, bottom));
+        const double sixty = 1000 / 60.0;
+        context.DrawLine(new Pen(Look.Line, 1), new Point(left, Y(sixty)), new Point(right, Y(sixty)));
+
+        const int step = 2;
+        int count = Math.Max(1, (int)((right - left) / step));
+        float[] columns = frames.Columns(count, length);
+        void Curve(IBrush brush, double from, double to)
+        {
+            if (to <= from) return;
+            var shape = new StreamGeometry();
+            using (var draw = shape.Open())
+            {
+                bool open = false;
+                for (int i = 0; i < count; i++)
+                {
+                    if (columns[i] <= 0)
+                    {
+                        if (open) draw.EndFigure(false);
+                        open = false;
+                        continue;
+                    }
+                    var point = new Point(left + (i + 0.5) * step, Y(columns[i]));
+                    if (open) draw.LineTo(point);
+                    else draw.BeginFigure(point, false);
+                    open = true;
+                }
+                if (open) draw.EndFigure(false);
+            }
+            using (context.PushClip(new Rect(from, top - 2, to - from, GraphHeight + 4)))
+                context.DrawGeometry(null, new Pen(brush, 1.5, lineJoin: PenLineJoin.Round), shape);
+        }
+        var quiet = Look.Tint(0.28);
+        Curve(quiet, left, start);
+        Curve(Look.Ink, start, end);
+        Curve(quiet, end, right);
+        foreach (var freeze in frames.Freezes)
+        {
+            double x = X(freeze.Start), width = Math.Max(3, X(freeze.Start + freeze.Milliseconds / 1000) - x);
+            context.DrawRectangle(Look.Accent, null, new RoundedRect(new Rect(x, Y(freeze.Milliseconds), width, bottom - Y(freeze.Milliseconds)), new CornerRadius(2, 2, 0, 0)));
+        }
+
+        // La valeur lue suit la souris, ou la tête de lecture.
+        double time = _pointed ?? _head;
+        Write(FramesTitle, left + 6, top - 18, Look.Quiet);
+        if (frames.At(time) is { } ms) Write($"{Milliseconds(ms)}  ·  {1000 / ms:0} FPS", right, top - 18, Look.Ink, fromRight: true);
+        if (_pointed is { } pointed) context.DrawLine(new Pen(Look.Quiet, 1), new Point(X(pointed), top), new Point(X(pointed), bottom));
+        var label = new FormattedText("60 FPS", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 10, Look.Quiet);
+        var place = new Rect(right - label.Width - 4, Y(sixty) - label.Height / 2, label.Width + 4, label.Height);
+        context.FillRectangle(Look.Void, place);
+        context.DrawText(label, place.Position + new Vector(4, 0));
     }
 
     private static void Handle(DrawingContext context, double x, int side)
@@ -153,7 +238,13 @@ internal sealed class Timeline : Control
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
         if (_grip != Grip.None) Drag(point.X);
-        else Cursor = new Cursor(GripAt(point) is Grip.Start or Grip.End ? StandardCursorType.SizeWestEast : StandardCursorType.Hand);
+        bool onGraph = _frames is not null && point.Y >= GraphTop - 6 && _part is not null;
+        if (onGraph || _pointed is not null)
+        {
+            _pointed = onGraph ? Time(point.X) : null;
+            InvalidateVisual();
+        }
+        if (_grip == Grip.None) Cursor = new Cursor(GripAt(point) is Grip.Start or Grip.End ? StandardCursorType.SizeWestEast : StandardCursorType.Hand);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -161,6 +252,13 @@ internal sealed class Timeline : Control
         base.OnPointerReleased(e);
         _grip = Grip.None;
         e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _pointed = null;
+        InvalidateVisual();
     }
 
     private void Drag(double x)

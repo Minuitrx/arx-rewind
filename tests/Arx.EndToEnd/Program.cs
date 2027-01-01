@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Arx.Core.Config;
+using Arx.Core.Frames;
 using Arx.Core.Library;
 using Arx.Core.Replay;
 using Arx.Core.Speech;
@@ -36,6 +37,7 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         MonitorPass();
         VoicePass();
         InterfacePass();
+        FramesPass();
         SpeechPass();
         Console.WriteLine();
         Console.WriteLine(_failures.Count == 0 ? "SCÉNARIO RÉUSSI" : $"{_failures.Count} ÉCHEC(S) :\n  - " + string.Join("\n  - ", _failures));
@@ -77,6 +79,7 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
             Burst();
             Recording();
             Screenshot();
+            Check("Mesure des FPS éteinte : PresentMon ne tourne pas", Process.GetProcessesByName("PresentMon").Length == 0);
             Check("Voix éteinte : ArxVoix ne tourne pas", Process.GetProcessesByName("ArxVoix").Length == 0);
             Measure();
             Resize(game);
@@ -359,6 +362,79 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         Win32.PostMessageW(window, WM.WM_CLOSE, 0, 0);
         Check("L'interface se ferme complètement", process.WaitForExit(10_000) && process.ExitCode == 0 && !InterfaceWindow.IsOpen);
         if (!process.HasExited) process.Kill();
+    }
+
+    /// <summary>
+    /// Un vrai jeu Direct3D se fige 400 ms à chaque dizaine de secondes de l'horloge. La mesure gardée avec le
+    /// clip doit montrer ces arrêts, au bon instant.
+    /// </summary>
+    private void FramesPass()
+    {
+        Console.WriteLine();
+        Console.WriteLine("Mesure des images par seconde");
+        string user = FrameTracing.CurrentUser, group = @"Performance Log Users";
+        bool Member() => SystemTool("net", "localgroup", group).Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase);
+        int Rights(string order) { using var p = Process.Start(new ProcessStartInfo(Agent, [order, user]) { UseShellExecute = false })!; p.WaitForExit(15_000); return p.ExitCode; }
+        bool before = Member();
+        Check("FPS : l'autorisation s'ajoute", Rights("--autoriser-fps") == 0 && Member());
+        Check("FPS : l'autorisation se retire", Rights("--retirer-fps") == 0 && !Member());
+        Console.WriteLine($"      Membre du groupe au départ : {before}. Ce compte est administrateur : la mesure lui est permise ({FrameTracing.Allowed}).");
+
+        new SettingsStore(Path.Combine(Data, "reglages.json")).Update(s => s with { Target = CaptureTarget.Auto, BufferMode = BufferMode.Disk, VoiceEnabled = false, MeasureFrames = true });
+        using var agent = Process.Start(new ProcessStartInfo(Agent, "--demarrage") { UseShellExecute = false })!;
+        using var game = Process.Start(new ProcessStartInfo(gameExe, "--direct3d") { UseShellExecute = false })!;
+        try
+        {
+            Check("FPS : PresentMon démarre avec le jeu", Until(20, () => Process.GetProcessesByName("PresentMon").Length == 1));
+            Thread.Sleep(5000);
+            if (Process.GetProcessesByName("PresentMon") is [var tool, ..])
+            {
+                using var meter = new ProcessMeter((uint)tool.Id, withGpu: false);
+                using var mine = new ProcessMeter((uint)agent.Id, withGpu: false);
+                meter.Read(); mine.Read();
+                Thread.Sleep(15_000);
+                var (other, self) = (meter.Read(), mine.Read());
+                Console.WriteLine($"      PresentMon : {other.PrivateWorkingSetMb:0.0} Mo de RAM privée, {other.CpuPercent:0.00} % du processeur. Agent : {self.PrivateWorkingSetMb:0.0} Mo, {self.CpuPercent:0.00} %");
+                Check("FPS : agent et PresentMon restent sous 150 Mo ensemble", other.PrivateWorkingSetMb + self.PrivateWorkingSetMb < 150);
+            }
+            var files = Files();
+            long pressed = Clock.Now;
+            Press(F8);
+            string[] created = WaitForFiles(files, 1, 20);
+            Check("FPS : un clip", created.Length == 1);
+            if (created.Length == 0) return;
+            FrameTrack? track = null;
+            Check("FPS : la mesure est gardée avec le clip", Until(12, () => (track = new FrameStore(AppPaths.Frames).Get(ClipFile.KeyOf(created[0]))) is not null));
+            if (track is null) return;
+            double length = double.Parse(Tool("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", created[0]).Trim(), CultureInfo.InvariantCulture);
+            Console.WriteLine($"      {track.Times.Length} images sur {length:0.0} s, {track.Average:0} FPS, 1 % bas {track.Low:0}, freezes : {string.Join(", ", track.Freezes.Select(f => $"{f.Start:0.00} s ({f.Milliseconds:0} ms)"))}");
+            Check("FPS : la mesure couvre tout le clip", track.Times[0] < 0.5 && track.Times[^1] > length - 0.6);
+            // Le clip finit à l'appui : on en déduit où tombe chaque dizaine de secondes.
+            long start = pressed - Clock.Seconds(length);
+            var expected = new List<double>();
+            for (long t = (start / Clock.Seconds(10) + 1) * Clock.Seconds(10); t < pressed - Clock.Seconds(0.6); t += Clock.Seconds(10)) expected.Add(Clock.ToSeconds(t - start));
+            var long400 = track.Freezes.Where(f => f.Milliseconds is > 380 and < 600).ToList();
+            Check($"FPS : chaque arrêt est trouvé à sa place (attendus : {string.Join(", ", expected.Select(e => $"{e:0.00} s"))})",
+                expected.Count > 0 && expected.All(e => long400.Any(f => Math.Abs(f.Start - e) < 0.25)));
+        }
+        finally
+        {
+            game.Kill();
+            Quit(agent);
+        }
+        Check("FPS : PresentMon ne survit pas", Until(6, () => Process.GetProcessesByName("PresentMon").Length == 0));
+        Check("FPS : aucune session de traçage oubliée", !SystemTool("logman", "query", "-ets").Contains("ArxRewind"));
+        Check("FPS : aucun fichier de travail oublié", !Directory.Exists(AppPaths.LiveFrames) || Directory.GetFiles(AppPaths.LiveFrames).Length == 0);
+        Check("Aucune erreur dans le journal après les FPS", !ReadLog().Contains(" ERREUR "));
+        foreach (string line in ReadLog().Split('\n').Where(l => l.Contains("fluidité") || l.Contains("presentmon"))) Console.WriteLine($"      {line.Trim()}");
+    }
+
+    private static string SystemTool(string name, params string[] arguments)
+    {
+        using var process = Process.Start(new ProcessStartInfo(name, arguments) { UseShellExecute = false, RedirectStandardOutput = true })!;
+        string text = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return text;
     }
 
     private static bool Until(double seconds, Func<bool> done)
