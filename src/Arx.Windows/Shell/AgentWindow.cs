@@ -1,8 +1,11 @@
+using Arx.Core.Voice;
 using TerraFX.Interop.Windows;
 
 namespace Arx.Windows.Shell;
 
 public enum AgentCommand { Show = 1, Quit = 2, Clip = 3, Reload = 4 }
+
+public enum VoiceStatus { Off, Listening, NoMicrophone, Failed }
 
 /// <summary>
 /// Fenêtre invisible du fil d'interface : icône, menu, messages à l'écran et commandes envoyées par
@@ -16,11 +19,14 @@ public sealed unsafe class AgentWindow : MessageWindow
     private const nuint ResumeAutomatic = 0x12;
     private static readonly uint TaskbarCreated = Register("TaskbarCreated");
     private static readonly uint CommandMessage = Register("ArxRewindCommand");
+    private static readonly uint VoiceMessage = Register("ArxRewindVoice");
+    private static readonly uint VoiceStatusMessage = Register("ArxRewindVoiceStatus");
 
     private readonly TrayIcon _tray;
     private readonly Overlay _overlay;
     private TrayState _state;
     private string _tip = "ARX REWIND";
+    private bool _listening;
     private bool _menuOpen;
 
     public AgentWindow() : base(ClassName, WS.WS_POPUP, WS.WS_EX_TOOLWINDOW)
@@ -29,11 +35,17 @@ public sealed unsafe class AgentWindow : MessageWindow
         _overlay = new Overlay();
         // Un agent lancé en administrateur doit encore entendre une commande envoyée sans droits élevés.
         Win32.ChangeWindowMessageFilterEx(Handle, CommandMessage, 1, null);
+        Win32.ChangeWindowMessageFilterEx(Handle, VoiceMessage, 1, null);
+        Win32.ChangeWindowMessageFilterEx(Handle, VoiceStatusMessage, 1, null);
         Win32.ChangeWindowMessageFilterEx(Handle, TaskbarCreated, 1, null);
     }
 
     public Func<PopupMenu>? BuildMenu { get; set; }
     public event Action<AgentCommand>? CommandReceived;
+
+    /// <summary>Commande vocale, et l'instant où la phrase a commencé.</summary>
+    public event Action<VoiceCommand, long>? VoiceReceived;
+    public event Action<VoiceStatus>? VoiceStatusReceived;
     public event Action? TrayClicked;
     public event Action? Tick;
     public event Action? Resumed;
@@ -41,11 +53,17 @@ public sealed unsafe class AgentWindow : MessageWindow
     public event Action? SessionEnding;
 
     /// <summary>Transmet une commande à l'agent déjà lancé. Faux s'il est introuvable.</summary>
-    public static bool Send(AgentCommand command)
+    public static bool Send(AgentCommand command) => Send(CommandMessage, (nuint)command, 0);
+
+    public static bool SendVoice(VoiceCommand command, long startTicks) => Send(VoiceMessage, command.Pack(), (nint)startTicks);
+
+    public static bool SendVoice(VoiceStatus status) => Send(VoiceStatusMessage, (nuint)status, 0);
+
+    private static bool Send(uint message, nuint wParam, nint lParam)
     {
         HWND window;
         fixed (char* name = ClassName) window = Win32.FindWindowW(name, null);
-        return window != HWND.NULL && Win32.PostMessageW(window, CommandMessage, (nuint)command, 0) != 0;
+        return window != HWND.NULL && Win32.PostMessageW(window, message, wParam, lParam) != 0;
     }
 
     private static uint Register(string name)
@@ -53,15 +71,17 @@ public sealed unsafe class AgentWindow : MessageWindow
         fixed (char* text = name) return Win32.RegisterWindowMessageW(text);
     }
 
-    public void SetTray(TrayState state, string tip)
+    /// <param name="listening">Ajoute le signe du micro : la commande vocale écoute.</param>
+    public void SetTray(TrayState state, string tip, bool listening)
     {
-        if (state == _state && tip == _tip) return;
+        if (state == _state && tip == _tip && listening == _listening) return;
+        _listening = listening;
         _state = state;
         _tip = tip;
-        _tray.Set(state, tip);
+        _tray.Set(state, tip, listening);
     }
 
-    public void ShowTray() => _tray.Set(_state, _tip);
+    public void ShowTray() => _tray.Set(_state, _tip, _listening);
 
     public void StartTicking(uint milliseconds) => Win32.SetTimer(Handle, TickTimer, milliseconds, null);
 
@@ -87,6 +107,16 @@ public sealed unsafe class AgentWindow : MessageWindow
             CommandReceived?.Invoke((AgentCommand)wParam);
             return 0;
         }
+        if (message == VoiceMessage)
+        {
+            if (VoiceCommand.Unpack(wParam) is { } heard) VoiceReceived?.Invoke(heard, lParam);
+            return 0;
+        }
+        if (message == VoiceStatusMessage)
+        {
+            if (Enum.IsDefined((VoiceStatus)wParam)) VoiceStatusReceived?.Invoke((VoiceStatus)wParam);
+            return 0;
+        }
         switch (message)
         {
             case TrayIcon.CallbackMessage:
@@ -99,10 +129,10 @@ public sealed unsafe class AgentWindow : MessageWindow
                 Tick?.Invoke();
                 return 0;
             case WM.WM_SETTINGCHANGE:
-                _tray.Set(_state, _tip);
+                _tray.Set(_state, _tip, _listening);
                 return 0;
             case WM.WM_DISPLAYCHANGE:
-                _tray.Set(_state, _tip);
+                _tray.Set(_state, _tip, _listening);
                 DisplayChanged?.Invoke();
                 return 0;
             case WM.WM_POWERBROADCAST when wParam == ResumeAutomatic:

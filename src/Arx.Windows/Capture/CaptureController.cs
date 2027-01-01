@@ -159,7 +159,7 @@ public sealed class CaptureController : IReplaySource, IDisposable
             {
                 _session?.UpdateAudio(after);
             }
-            if (_buffer is not null) _buffer.Duration = TimeSpan.FromSeconds(after.BufferSeconds);
+            if (_buffer is not null) _buffer.Duration = TimeSpan.FromSeconds(after.KeptSeconds);
         }
         _wake.Set();
     }
@@ -395,10 +395,10 @@ public sealed class CaptureController : IReplaySource, IDisposable
             // Une sauvegarde en cours garde l'ancien buffer en vie jusqu'à sa fin.
             _buffer?.Dispose();
             ISegmentStorage storage = CreateStorage(settings);
-            _buffer = new ReplayBuffer(storage, TimeSpan.FromSeconds(settings.BufferSeconds));
+            _buffer = new ReplayBuffer(storage, TimeSpan.FromSeconds(settings.KeptSeconds));
             _buffer.StorageFailed += OnStorageFailed;
             _bufferSettings = settings;
-            Log.Info("buffer", $"{settings.BufferSeconds} s sur {storage.Description}");
+            Log.Info("buffer", $"{settings.KeptSeconds} s sur {storage.Description}");
             return _buffer;
         }
     }

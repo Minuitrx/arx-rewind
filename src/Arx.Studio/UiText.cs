@@ -88,6 +88,25 @@ internal sealed class UiText(bool french)
     public string SecClips => T("Clips", "Clips");
     public string SecVideo => T("Vidéo", "Video");
     public string SecSound => T("Son", "Sound");
+    public string SecVoice => T("Voix", "Voice");
+    public string Voice => T("Commande vocale", "Voice commands");
+    public string VoiceHint => T("Ton micro est écouté pendant les parties seulement, sur ton PC. Rien ne part sur internet, et seules les commandes comprises sont notées dans le journal.", "Your microphone is listened to only while you play, on your PC. Nothing goes online, and only recognized commands are written to the log.");
+    public string VoiceLanguage => T("Langue écoutée", "Spoken language");
+    public string VoicePhrases => T("Tes phrases pour garder un clip", "Your own phrases to save a clip");
+    public string VoicePhrasesHint => T("À dire après « Arx ». Sépare-les par des virgules.", "Said after \"Arx\". Separate them with commas.");
+    public string VoicePhrasesExample => T("garde ça, belle action", "save this, nice play");
+    public string VoiceUnknown(string words) => T($"Mot inconnu du moteur vocal : {words}. Essaie un autre mot.", $"Unknown to the voice engine: {words}. Try another word.");
+    public string VoiceSay => T("Ce que tu peux dire", "What you can say");
+    public (string Phrase, string Effect)[] VoiceCommands(bool french) => french
+        ? [("Arx, clip ça", T("garde le dernier moment", "saves the last moment")),
+           ("Arx, clip les deux dernières minutes", T("jusqu'à cinq minutes, ou ta durée si elle est plus longue", "up to five minutes, or your own length if longer")),
+           ("Arx, marque", T("pose un repère, visible dans l'éditeur", "adds a mark, shown in the editor")),
+           ("Arx, supprime le dernier", T("met le dernier clip à la corbeille, après « Arx, oui »", "moves the last clip to the recycle bin, after « Arx, oui »"))]
+        : [("Arx, clip that", T("garde le dernier moment", "saves the last moment")),
+           ("Arx, clip the last two minutes", T("jusqu'à cinq minutes, ou ta durée si elle est plus longue", "up to five minutes, or your own length if longer")),
+           ("Arx, mark", T("pose un repère, visible dans l'éditeur", "adds a mark, shown in the editor")),
+           ("Arx, delete the last one", T("met le dernier clip à la corbeille, après « Arx, yes »", "moves the last clip to the recycle bin, after \"Arx, yes\""))];
+    public string VoiceMemoryNote => T("Avec le tampon en mémoire, la voix ne peut pas remonter plus loin que la durée de la touche clip.", "With the buffer in memory, voice cannot go back further than the clip key length.");
     public string SecStorage => T("Espace disque", "Storage");
     public string SecShare => T("Partage", "Sharing");
     public string SecGeneral => T("Général", "General");

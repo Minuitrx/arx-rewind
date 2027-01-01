@@ -12,6 +12,7 @@ public static class AppPaths
     public static string Pending => Path.Combine(Root, "attente");
     public static string RescueClips => Path.Combine(Root, "clips de secours");
     public static string Library => Path.Combine(Root, "bibliotheque.json");
+    public static string Marks => Path.Combine(Root, "reperes.json");
     public static string Thumbnails => Path.Combine(Root, "miniatures");
     public static string Work => Path.Combine(Root, "travail");
     public static string UpdateState => Path.Combine(Root, "maj.txt");

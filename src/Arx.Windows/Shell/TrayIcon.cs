@@ -16,12 +16,14 @@ internal sealed unsafe class TrayIcon : IDisposable
     private HICON _icon;
     private TrayState _state;
     private string _tip = "";
+    private bool _listening;
     private bool _added;
 
     public TrayIcon(HWND owner) => _owner = owner;
 
-    public void Set(TrayState state, string tip)
+    public void Set(TrayState state, string tip, bool listening)
     {
+        _listening = listening;
         _state = state;
         _tip = tip;
         Refresh(redraw: true);
@@ -40,7 +42,7 @@ internal sealed unsafe class TrayIcon : IDisposable
         if (redraw)
         {
             old = _icon;
-            _icon = Draw(_state);
+            _icon = Draw(_state, _listening);
         }
         var data = Data();
         data.uFlags = NIF.NIF_ICON | NIF.NIF_MESSAGE | NIF.NIF_TIP | NIF.NIF_SHOWTIP;
@@ -70,14 +72,14 @@ internal sealed unsafe class TrayIcon : IDisposable
         return data;
     }
 
-    private static HICON Draw(TrayState state)
+    private static HICON Draw(TrayState state, bool listening)
     {
         int size = Win32.GetSystemMetricsForDpi(SM.SM_CXSMICON, Win32.GetDpiForSystem());
         uint ring = UsesLightTaskbar() ? DarkRing : Palette.OffWhite;
-        return Painter.DrawIcon(size, (painter, s) => Paint(painter, s, state, ring));
+        return Painter.DrawIcon(size, (painter, s) => Paint(painter, s, state, ring, listening));
     }
 
-    internal static void Paint(Painter painter, int s, TrayState state, uint ring)
+    internal static void Paint(Painter painter, int s, TrayState state, uint ring, bool listening = false)
     {
         float center = s / 2f, radius = s * 0.36f, thickness = Math.Max(1.4f, s * 0.1f), dot = s * 0.155f;
         switch (state)
@@ -97,6 +99,12 @@ internal sealed unsafe class TrayIcon : IDisposable
                 painter.Arc(Palette.Orange, thickness, center, center, radius, 200, 120);
                 break;
         }
+        if (!listening) return;
+        // Un micro dans l'angle : une capsule claire, cernée de noir pour rester lisible partout.
+        float width = Math.Max(3, s * 0.2f), height = Math.Max(6, s * 0.42f), edge = Math.Max(1, s * 0.07f);
+        float x = s - width - edge, y = s - height - edge;
+        painter.RoundedBox(Palette.Black, Palette.Black, x - edge, y - edge, width + 2 * edge, height + 2 * edge, width / 2 + edge);
+        painter.RoundedBox(Palette.OffWhite, Palette.OffWhite, x, y, width, height, width / 2);
     }
 
     private static bool UsesLightTaskbar()

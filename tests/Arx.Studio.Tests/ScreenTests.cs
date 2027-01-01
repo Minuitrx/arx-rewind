@@ -67,6 +67,17 @@ public class ScreenTests
         var scroll = Stage.All<ScrollViewer>(page).First();
         scroll.Offset = new Vector(0, 620);
         await Stage.Picture(window, "reglages-son");
+
+        ((ToggleSwitch)Stage.Named(page, "Commande vocale")).IsChecked = true;
+        Assert.True(studio.Current.VoiceEnabled);
+        var phrases = Stage.All<TextBox>(page).First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Tes phrases pour garder un clip");
+        phrases.Focus();
+        phrases.Text = "Arx, garde ça !, belle xyz";
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.Equal(["garde ça", "belle xyz"], studio.Current.VoicePhrases);
+        await Stage.Until(() => Stage.All<TextBlock>(window).Any(t => t.Text?.Contains("Mot inconnu du moteur vocal : xyz") == true));
+        phrases.BringIntoView(new Rect(0, 0, 10, 330));
+        await Stage.Picture(window, "reglages-voix");
         window.Close();
     });
 
@@ -75,7 +86,11 @@ public class ScreenTests
     {
         var studio = Stage.NewStudio();
         var window = Stage.Open(studio);
-        window.OpenEditor(ClipFile.Scan(Stage.Clips)[0]);
+        var clip = ClipFile.Scan(Stage.Clips)[0];
+        var marks = new MarkStore(AppPaths.Marks);
+        marks.Add(clip.Date.AddSeconds(6), clip.Game);
+        Assert.Equal(1, marks.Attach(clip.Key, clip.Game, clip.Date, 12));
+        window.OpenEditor(clip);
         await Stage.Until(() => window.Page is EditorPage);
         var page = (EditorPage)window.Page!;
         await Stage.Until(() => Stage.All<Image>(page).First().Source is not null);

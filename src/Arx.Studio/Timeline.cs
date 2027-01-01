@@ -18,6 +18,7 @@ internal sealed class Timeline : Control
     private EditPart? _part;
     private Preview? _strip;
     private float[] _wave = [];
+    private double[] _marks = [];
     private double _head;
     private Grip _grip;
 
@@ -48,6 +49,13 @@ internal sealed class Timeline : Control
     public void SetWave(float[] wave)
     {
         _wave = wave;
+        InvalidateVisual();
+    }
+
+    /// <summary>Repères posés en jeu, en secondes dans le fichier source.</summary>
+    public void SetMarks(double[] marks)
+    {
+        _marks = marks;
         InvalidateVisual();
     }
 
@@ -103,6 +111,11 @@ internal sealed class Timeline : Control
         Handle(context, end, 1);
 
         context.DrawLine(new Pen(Look.Tint(0.22), 1), new Point(left, Orbit), new Point(right, Orbit));
+        foreach (double mark in _marks)
+        {
+            double x = X(Math.Min(mark, _part.Media.Seconds));
+            context.DrawLine(new Pen(Look.Ink, 2, lineCap: PenLineCap.Round), new Point(x, Orbit - 5), new Point(x, Orbit + 5));
+        }
         if (head > start) context.DrawLine(new Pen(Look.Accent, 1.5), new Point(Math.Clamp(start, left, right), Orbit), new Point(head, Orbit));
         context.DrawLine(new Pen(Look.Accent, 1.5), new Point(head, Orbit), new Point(head, StripTop + StripHeight + WaveHeight + 4));
         context.DrawEllipse(Look.Accent, new Pen(Look.Void, 3), new Point(head, Orbit), 7, 7);
@@ -163,6 +176,9 @@ internal sealed class Timeline : Control
                 Trimmed?.Invoke(_part.In, Math.Max(time, _part.In + 0.2));
                 break;
             case Grip.Head:
+                // La tête s'accroche à un repère tout proche.
+                foreach (double mark in _marks)
+                    if (Math.Abs(X(mark) - x) < 6) time = mark;
                 Seek?.Invoke(Math.Clamp(time, _part.In, _part.Out));
                 break;
         }

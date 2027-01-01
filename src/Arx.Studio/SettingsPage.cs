@@ -43,7 +43,7 @@ internal sealed class SettingsPage : UserControl, IDisposable
 
     private Control Build()
     {
-        var page = Look.Column(34, Clips(), Video(), Sound(), Storage(), Sharing(), General());
+        var page = Look.Column(34, Clips(), Video(), Sound(), Voice(), Storage(), Sharing(), General());
         page.MaxWidth = 760;
         page.Margin = new Thickness(32, 18, 32, 60);
         return page;
@@ -128,6 +128,38 @@ internal sealed class SettingsPage : UserControl, IDisposable
             Row(_text.Gain, Look.Row(8, gain, gainText)),
             Toggle(_text.Noise, Now.NoiseReduction, on => Change(x => x with { NoiseReduction = on }), _text.NoiseHint),
             Row(_text.PushToTalk, KeyButton(() => Now.PushToTalkKey, (s, k) => s with { PushToTalkKey = k }, optional: true)));
+    }
+
+    private Control Voice()
+    {
+        var phrases = new TextBox { Width = 300, Text = string.Join(", ", Now.VoicePhrases), PlaceholderText = _text.VoicePhrasesExample };
+        Avalonia.Automation.AutomationProperties.SetName(phrases, _text.VoicePhrases);
+        async void Save()
+        {
+            string[] wanted = [.. Core.Voice.VoicePhrases.Normalize((phrases.Text ?? "").Split(','))];
+            if (wanted.SequenceEqual(Now.VoicePhrases)) return;
+            Change(x => x with { VoicePhrases = wanted });
+            string[] words = [.. wanted.SelectMany(p => p.Split(' ')).Distinct()];
+            if (words.Length > 0 && await _studio.Services.UnknownVoiceWordsAsync(words) is { Length: > 0 } unknown) _window.Toast(_text.VoiceUnknown(string.Join(", ", unknown)));
+        }
+        phrases.LostFocus += (_, _) => Save();
+        phrases.KeyDown += (_, e) => { if (e.Key == Key.Enter) Save(); };
+
+        var commands = new StackPanel { Spacing = 7, HorizontalAlignment = HorizontalAlignment.Left };
+        void ShowCommands()
+        {
+            commands.Children.Clear();
+            commands.Children.Add(Look.Text(_text.VoiceSay, 14));
+            foreach (var (phrase, effect) in _text.VoiceCommands(Now.VoiceIsFrench(_studio.Services.SystemIsFrench)))
+                commands.Children.Add(Look.Column(1, Look.Text(phrase, 13), Look.Wrapped(effect)));
+            if (Now.BufferMode == BufferMode.Memory) commands.Children.Add(Look.Wrapped(_text.VoiceMemoryNote));
+        }
+        ShowCommands();
+        return Section(_text.SecVoice,
+            Toggle(_text.Voice, Now.VoiceEnabled, on => Change(x => x with { VoiceEnabled = on }), _text.VoiceHint),
+            Row(_text.VoiceLanguage, Look.Choice([(UiLanguage.Auto, _text.Automatic), (UiLanguage.French, "Français"), (UiLanguage.English, "English")], Now.VoiceLanguage, l => { Change(x => x with { VoiceLanguage = l }); ShowCommands(); })),
+            Row(_text.VoicePhrases, phrases, _text.VoicePhrasesHint),
+            commands);
     }
 
     private static string Decibels(double value) => $"{(value > 0 ? "+" : "")}{value:0} dB";

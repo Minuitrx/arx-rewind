@@ -10,12 +10,12 @@ using TerraFX.Interop.Windows;
 using Win32 = TerraFX.Interop.Windows.Windows;
 
 // Scénario complet, avec l'application publiée : lancer le jeu, appuyer sur F8, relire les clips.
-// Usage : ArxBoutEnBout <dossier de l'app> <faux jeu.exe> <dossier de ffmpeg> <dossier de sortie>
+// Usage : ArxBoutEnBout <dossier de l'app> <faux jeu.exe> <dossier de ffmpeg> <dossier de sortie> <dossier des phrases>
 Console.OutputEncoding = Encoding.UTF8;
-var test = new Scenario(args[0], args[1], args[2], args[3]);
+var test = new Scenario(args[0], args[1], args[2], args[3], args[4]);
 return test.Run();
 
-internal sealed unsafe class Scenario(string appFolder, string gameExe, string ffmpegFolder, string output)
+internal sealed unsafe class Scenario(string appFolder, string gameExe, string ffmpegFolder, string output, string phrases)
 {
     private const int BufferSeconds = 15;
     private const int F8 = 0x77, F9 = 0x78, F10 = 0x79, Shift = 0x10, Alt = 0x12;
@@ -31,6 +31,7 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         Directory.CreateDirectory(output);
         FirstPass();
         MonitorPass();
+        VoicePass();
         InterfacePass();
         Console.WriteLine();
         Console.WriteLine(_failures.Count == 0 ? "SCÉNARIO RÉUSSI" : $"{_failures.Count} ÉCHEC(S) :\n  - " + string.Join("\n  - ", _failures));
@@ -72,6 +73,7 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
             Burst();
             Recording();
             Screenshot();
+            Check("Voix éteinte : ArxVoix ne tourne pas", Process.GetProcessesByName("ArxVoix").Length == 0);
             Measure();
             Resize(game);
             AfterGameClosed(game);
@@ -127,6 +129,120 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         Check("Aucune erreur dans le journal après les deux passes", !ReadLog().Contains(" ERREUR "));
         var received = System.Text.RegularExpressions.Regex.Matches(ReadLog(), @"(Jeu|Discord) : (\d+)[.,]\d % du son reçu").Select(m => int.Parse(m.Groups[2].Value)).ToList();
         Check($"Le son arrive en entier ({string.Join(", ", received.Select(r => $"{r} %"))})", received.Count > 0 && received.All(r => r >= 97));
+    }
+
+    /// <summary>
+    /// La commande vocale, avec des phrases de synthèse à la place du micro : cette machine n'en a pas.
+    /// Le reste est réel : moteur, messages vers l'agent, clips, repères, corbeille.
+    /// </summary>
+    private void VoicePass()
+    {
+        Console.WriteLine();
+        Console.WriteLine("Passe voix : français puis anglais");
+        var settings = new SettingsStore(Path.Combine(Data, "reglages.json"));
+        settings.Update(s => s with { Target = CaptureTarget.Auto, BufferMode = BufferMode.Disk, VoiceEnabled = true, VoiceLanguage = UiLanguage.French, VoicePhrases = ["garde ça"] });
+        using var agent = Process.Start(new ProcessStartInfo(Agent, "--demarrage") { UseShellExecute = false })!;
+        Process? game = null;
+        try
+        {
+            Thread.Sleep(3000);
+            Check("Voix : pas d'écoute sans jeu", Listeners().Length == 0);
+            game = Process.Start(new ProcessStartInfo(gameExe) { UseShellExecute = false })!;
+            WaitForLog("300 s sur", 20);
+            Check("Voix : l'écoute démarre avec le jeu", Until(15, () => Listeners().Length == 1));
+            Thread.Sleep((BufferSeconds + 9) * 1000);
+            if (Listeners() is [int listener])
+            {
+                using var meter = new ProcessMeter((uint)listener, withGpu: false);
+                var use = meter.Read();
+                Console.WriteLine($"      ArxVoix : {use.PrivateWorkingSetMb:0} Mo de RAM privée, {use.WorkingSetMb:0} Mo au total");
+                Process.GetProcessById(listener).Kill();
+                Check("Voix : relancée après une panne", Until(40, () => Listeners() is [int other] && other != listener));
+            }
+
+            Spoken("fr-marque", 0);
+            Thread.Sleep(2000);
+            Check("« Arx, marque » pose un repère", File.Exists(AppPaths.Marks));
+            if (Spoken("fr-clip", 1) is [string clip])
+            {
+                var times = ReadTimes(clip);
+                double seconds = times.Count == 0 ? 0 : (times[^1] - times[0]) / 1000.0;
+                Check($"« Arx, clip ça » : durée des réglages ({seconds:0.0} s)", seconds is >= BufferSeconds - 0.3 and <= BufferSeconds + 2.6);
+                string line = ReadLog().Split('\n').Last(l => l.Contains("compris"));
+                var heard = System.Text.RegularExpressions.Regex.Match(line, @"compris (\d+) ms");
+                long ago = times.Count == 0 ? 0 : _spokenAt - times[^1];
+                Check($"« Arx, clip ça » : s'arrête avant la phrase (reconnue {heard.Groups[1].Value} ms après son début, dernière image {ago} ms avant la fin du programme)", ago > 600 && ago < 8000);
+                var file = Arx.Core.Library.ClipFile.FromPath(clip);
+                double[] marks = file is null ? [] : new Arx.Core.Library.MarkStore(AppPaths.Marks).For(file.Key);
+                Check($"Le repère est dans le clip (à {string.Join(", ", marks.Select(m => m.ToString("0.0", CultureInfo.InvariantCulture)))} s)", marks.Length == 1);
+            }
+            if (Spoken("fr-deux-minutes", 1) is [string longer])
+            {
+                var times = ReadTimes(longer);
+                double seconds = times.Count == 0 ? 0 : (times[^1] - times[0]) / 1000.0;
+                Check($"« les deux dernières minutes » : plus long que la touche ({seconds:0.0} s)", seconds > BufferSeconds + 5);
+            }
+            Spoken("fr-garde", 1);
+            Spoken("fr-piege", 0, understood: false);
+
+            string[] all = Files();
+            Spoken("fr-oui", 0);
+            Check("« Arx, oui » seul ne supprime rien", Files().SequenceEqual(all));
+            Spoken("fr-supprime", 0);
+            Spoken("fr-non", 0);
+            Check("« Arx, non » garde le clip", Files().SequenceEqual(all));
+            Spoken("fr-supprime", 0);
+            Spoken("fr-oui", 0);
+            Check("« Arx, supprime le dernier » puis « oui » : un clip en moins", Until(5, () => Files().Length == all.Length - 1));
+
+            int before = Listeners().FirstOrDefault();
+            settings.Update(s => s with { VoiceLanguage = UiLanguage.English });
+            AgentWindow.Send(AgentCommand.Reload);
+            Check("Voix : le changement de langue relance l'écoute", Until(15, () => Listeners() is [int other] && other != before));
+            Spoken("en-clip", 1);
+            Spoken("en-piege", 0, understood: false);
+
+            settings.Update(s => s with { VoiceEnabled = false });
+            AgentWindow.Send(AgentCommand.Reload);
+            Check("Voix : l'éteindre ferme ArxVoix", Until(5, () => Listeners().Length == 0));
+            settings.Update(s => s with { VoiceEnabled = true });
+            AgentWindow.Send(AgentCommand.Reload);
+            Check("Voix : la rallumer le relance", Until(15, () => Listeners().Length == 1));
+            game.Kill();
+            Check("Voix : la fin du jeu arrête l'écoute", Until(40, () => Listeners().Length == 0));
+        }
+        finally
+        {
+            if (game is { HasExited: false }) game.Kill();
+            game?.Dispose();
+            Quit(agent);
+        }
+        Check("Voix : rien ne reste après l'agent", Listeners().Length == 0);
+        Check("Aucune erreur dans le journal après la voix", !ReadLog().Contains(" ERREUR "));
+        settings.Update(s => s with { VoiceEnabled = false });
+    }
+
+    private long _spokenAt;
+
+    private static int[] Listeners() => [.. Process.GetProcessesByName("ArxVoix").Select(p => p.Id)];
+
+    /// <summary>Fait entendre une phrase, et rend les clips apparus.</summary>
+    private string[] Spoken(string phrase, int clips, bool understood = true)
+    {
+        var before = Files();
+        using var voice = Process.Start(new ProcessStartInfo(Path.Combine(appFolder, "ArxVoix.exe"), $"--fichier \"{Path.Combine(phrases, phrase + ".wav")}\"") { UseShellExecute = false })!;
+        bool ended = voice.WaitForExit(30_000);
+        _spokenAt = Stamp(Clock.Now);
+        Check($"{phrase} : {(understood ? "compris" : "ignoré")} (code {(ended ? voice.ExitCode : -1)})", ended && voice.ExitCode == (understood ? 0 : 3));
+        string[] created = clips > 0 ? WaitForFiles(before, clips, 20) : [];
+        if (clips == 0)
+        {
+            Thread.Sleep(1200);
+            created = [.. Files().Except(before)];
+        }
+        Check($"{phrase} : {clips} clip", created.Length == clips);
+        if (clips > 0) Thread.Sleep(1500);
+        return created;
     }
 
     /// <summary>L'interface installée : bibliothèque, éditeur, export sans perte, fermeture complète.</summary>

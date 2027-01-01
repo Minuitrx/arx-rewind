@@ -5,7 +5,7 @@ using Arx.Media;
 
 namespace Arx.Windows.Capture;
 
-public sealed record RecordingResult(string Path, double Seconds, string? Error);
+public sealed record RecordingResult(string Path, string Game, DateTime StartUtc, double Seconds, string? Error);
 
 /// <summary>
 /// Fil d'écriture : vide l'anneau vers le buffer et, si demandé, vers un enregistrement.
@@ -22,6 +22,8 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
     private bool _stopRequested;
     private Mp4File? _file;
     private string _path = "";
+    private string _game = "";
+    private DateTime _startUtc;
     private long _firstPts;
     private long _lastPts;
     private bool _closing;
@@ -125,13 +127,15 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
                 _path = path;
                 _firstPts = _lastPts = header.Pts;
                 _closing = false;
-                _file = new Mp4File(epoch, epoch.OriginUtc.AddTicks(MediaTime.ToTicks(header.Pts)), path, Mp4Mode.Live);
+                _game = epoch.Game;
+                _startUtc = epoch.OriginUtc.AddTicks(MediaTime.ToTicks(header.Pts));
+                _file = new Mp4File(epoch, _startUtc, path, Mp4Mode.Live);
                 Log.Info("enregistrement", $"Début : {path}");
             }
             catch (Exception e)
             {
                 Log.Error("enregistrement", "Démarrage impossible", e);
-                RecordingFinished?.Invoke(new RecordingResult(path, 0, e.Message));
+                RecordingFinished?.Invoke(new RecordingResult(path, epoch.Game, default, 0, e.Message));
                 return;
             }
         }
@@ -175,7 +179,7 @@ internal sealed class PacketWriter : IPacketSink, IDisposable
         }
         double seconds = MediaTime.ToSeconds(_lastPts - _firstPts);
         Log.Info("enregistrement", $"Fin : {_path} ({seconds:0.0} s)");
-        RecordingFinished?.Invoke(new RecordingResult(_path, seconds, error));
+        RecordingFinished?.Invoke(new RecordingResult(_path, _game, _startUtc, seconds, error));
     }
 
     /// <summary>Termine l'écriture de tout ce qui est déjà dans l'anneau.</summary>

@@ -80,6 +80,17 @@ int Measure()
         ? $"Budget de {budgetMb:0} Mo TENU : maximum mesuré {ram.Max.ToString("0.0", CultureInfo.InvariantCulture)} Mo."
         : $"Budget de {budgetMb:0} Mo DÉPASSÉ : maximum mesuré {ram.Max.ToString("0.0", CultureInfo.InvariantCulture)} Mo.");
 
+    // La commande vocale est un programme à part : elle s'ajoute, mais hors budget de l'agent.
+    foreach (var voice in Process.GetProcessesByName("ArxVoix"))
+        using (voice)
+        using (var voiceMeter = new ProcessMeter((uint)voice.Id, withGpu: false))
+        {
+            voiceMeter.Read();
+            Thread.Sleep(3000);
+            var s = voiceMeter.Read();
+            Write(string.Create(CultureInfo.InvariantCulture, $"Commande vocale active, en plus : {s.PrivateWorkingSetMb:0.0} Mo de RAM privée, {s.CpuPercent:0.00} % de CPU."));
+        }
+
     Save(report.ToString());
     return held ? 0 : 1;
 

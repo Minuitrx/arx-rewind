@@ -71,7 +71,7 @@ public static class GameCatalog
         "BEService.exe", "UnityCrashHandler64.exe", "UnityCrashHandler32.exe", "CrashReportClient.exe", "crashpad_handler.exe",
         "wallpaper32.exe", "wallpaper64.exe", "ui32.exe", "obs64.exe", "Medal.exe", "Overwolf.exe", "Discord.exe",
         "explorer.exe", "GameBar.exe", "XboxPcApp.exe", "ApplicationFrameHost.exe", "RobloxPlayerLauncher.exe",
-        "blender.exe", "aseprite.exe", "RPG_RT_Launcher.exe", "ArxRewind.exe", "ArxRewind.App.exe", "ArxMesure.exe",
+        "blender.exe", "aseprite.exe", "RPG_RT_Launcher.exe", "ArxRewind.exe", "ArxRewind.App.exe", "ArxMesure.exe", "ArxVoix.exe",
     };
 
     /// <summary>Morceaux de chemin propres aux dossiers d'installation de jeux.</summary>

@@ -58,6 +58,28 @@ public sealed record Settings
     /// <summary>Touche à maintenir pour parler. Nul : le micro est toujours ouvert.</summary>
     public string? PushToTalkKey { get; init; }
 
+    // Voix
+    /// <summary>Commande vocale. Éteinte au départ : écouter le micro se choisit.</summary>
+    public bool VoiceEnabled { get; init; }
+    public UiLanguage VoiceLanguage { get; init; } = UiLanguage.Auto;
+
+    /// <summary>Phrases personnelles qui gardent un clip, dites après « Arx ».</summary>
+    public string[] VoicePhrases { get; init; } = [];
+
+    /// <summary>Langue écoutée : celle choisie, sinon celle de l'application, sinon celle de Windows.</summary>
+    public bool VoiceIsFrench(bool systemIsFrench) => (VoiceLanguage, Language) switch
+    {
+        (UiLanguage.French, _) or (UiLanguage.Auto, UiLanguage.French) => true,
+        (UiLanguage.English, _) or (UiLanguage.Auto, UiLanguage.English) => false,
+        _ => systemIsFrench,
+    };
+
+    /// <summary>
+    /// Ce que le tampon retient. Avec la voix, on peut demander plus que la touche : cinq minutes sont
+    /// gardées sur le disque. En mémoire vive, on s'en tient à la durée choisie.
+    /// </summary>
+    [JsonIgnore] public int KeptSeconds => VoiceEnabled && BufferMode == BufferMode.Disk ? Math.Max(BufferSeconds, 300) : BufferSeconds;
+
     /// <summary>Place maximale des clips, en Go. 0 : pas de limite.</summary>
     public int StorageLimitGb { get; init; }
 
@@ -99,6 +121,8 @@ public sealed record Settings
             PushToTalkKey = Hotkey.TryParse(PushToTalkKey, out _) ? PushToTalkKey : null,
             ShareTargetMb = Math.Clamp(ShareTargetMb, 2, 500),
             StorageLimitGb = Math.Clamp(StorageLimitGb, 0, 100_000),
+            VoiceLanguage = Enum.IsDefined(VoiceLanguage) ? VoiceLanguage : defaults.VoiceLanguage,
+            VoicePhrases = [.. Voice.VoicePhrases.Normalize((VoicePhrases ?? []).Where(p => p is not null)).Take(10)],
             ClipsFolder = string.IsNullOrWhiteSpace(ClipsFolder) ? null : ClipsFolder.Trim(),
             CustomGames = [.. (CustomGames ?? []).Where(g => !string.IsNullOrWhiteSpace(g?.Exe) && !string.IsNullOrWhiteSpace(g.Name))],
             IgnoredGames = [.. (IgnoredGames ?? []).Where(e => !string.IsNullOrWhiteSpace(e))],

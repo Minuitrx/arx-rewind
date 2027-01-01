@@ -106,7 +106,9 @@ internal sealed class AgentMenu(AgentApp app)
         .Item(_text.AudioMicrophone, () => Change(s => s with { MicrophoneAudio = !s.MicrophoneAudio }), _settings.MicrophoneAudio)
         .Item(_text.AudioChat, () => Change(s => s with { ChatAudio = !s.ChatAudio }), _settings.ChatAudio)
         .Separator()
-        .Item(_text.AudioNoise, () => Change(s => s with { NoiseReduction = !s.NoiseReduction }), _settings.NoiseReduction, _settings.MicrophoneAudio);
+        .Item(_text.AudioNoise, () => Change(s => s with { NoiseReduction = !s.NoiseReduction }), _settings.NoiseReduction, _settings.MicrophoneAudio)
+        .Separator()
+        .Item(_text.VoiceOption, () => Change(s => s with { VoiceEnabled = !s.VoiceEnabled }), _settings.VoiceEnabled);
 
     private void GamesMenu(PopupMenu menu, CaptureStatus status)
     {

@@ -1,0 +1,5 @@
+{
+  "fr": { "url": "https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip", "sha256": "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad" },
+  "en": { "url": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip", "sha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498" },
+  "moteur": { "url": "https://api.nuget.org/v3-flatcontainer/vosk/0.3.38/vosk.0.3.38.nupkg", "sha256": "d01f96e306f3b6abd68bd0eef6d8aacb15c870b7873a74074c775b13dd50397f" }
+}

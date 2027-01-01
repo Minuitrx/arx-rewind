@@ -4,13 +4,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf artifacts/app
 mkdir -p artifacts/app/licences
-cp artifacts/publication/agent/ArxRewind.exe artifacts/publication/mesure/ArxMesure.exe artifacts/publication/interface/ArxRewind.App.exe artifacts/app/
+cp artifacts/publication/agent/ArxRewind.exe artifacts/publication/mesure/ArxMesure.exe artifacts/publication/interface/ArxRewind.App.exe artifacts/publication/voix/ArxVoix.exe artifacts/app/
 # Les outils ffmpeg et ffprobe servent à l'interface. L'agent ne charge que les quatre premières DLL.
 cp third_party/ffmpeg-win64/bin/ffmpeg.exe third_party/ffmpeg-win64/bin/ffprobe.exe artifacts/app/
 for dll in avutil-60 swresample-6 avcodec-62 avformat-62 avfilter-11 swscale-9 avdevice-62; do
   cp "third_party/ffmpeg-win64/bin/$dll.dll" artifacts/app/
 done
 cp third_party/ffmpeg-win64/LICENSE.txt artifacts/app/licences/FFmpeg-LGPL.txt
+# Le moteur vocal et ses deux langues. Seul ArxVoix.exe les charge.
+cp third_party/voix/win64/*.dll artifacts/app/
+mkdir -p artifacts/app/voix
+cp -r third_party/voix/fr third_party/voix/en artifacts/app/voix/
+cp docs/Apache-2.0.txt artifacts/app/licences/
 cp docs/LICENCES-TIERCES.md artifacts/app/licences/
 
 # Une bibliothèque native oubliée par la publication empêcherait l'agent de démarrer.

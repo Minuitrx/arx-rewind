@@ -352,6 +352,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
         int load = ++_load;
         var part = _parts[_selected];
         _timeline.SetWave([]);
+        _timeline.SetMarks(ClipFile.FromPath(part.Path) is { } source ? new MarkStore(AppPaths.Marks).For(source.Key) : []);
         try
         {
             if (ClipFile.FromPath(part.Path) is { } file && await _thumbnails.LoadAsync(file, _closed.Token) is { } strip)

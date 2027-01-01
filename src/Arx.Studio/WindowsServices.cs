@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Arx.Core.Config;
 using Arx.Core.Util;
 using Arx.Windows;
@@ -14,6 +15,30 @@ internal sealed class WindowsServices : ISystemServices
     public IAudioOutput OpenAudio() => new Output();
     public bool Recycle(string path) => FolderDialogs.Recycle(path);
     public void Reveal(string path) => FolderDialogs.Reveal(path);
+
+    public async Task<string[]?> UnknownVoiceWordsAsync(string[] words)
+    {
+        string output = Path.Combine(AppPaths.Work, $"mots-{Guid.NewGuid():N}.txt");
+        try
+        {
+            Directory.CreateDirectory(AppPaths.Work);
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ArxVoix.exe"), ["--mots", output, .. words]) { UseShellExecute = false });
+            if (process is null) return null;
+            await process.WaitForExitAsync(limit.Token);
+            return File.Exists(output) ? await File.ReadAllLinesAsync(output) : null;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            Log.Warn("voix", $"Vérification des mots impossible : {e.Message}");
+            return null;
+        }
+        finally
+        {
+            try { File.Delete(output); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
 
     public IReadOnlyList<(string Id, string Name)> Microphones()
     {

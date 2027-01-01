@@ -7,6 +7,7 @@ using Arx.Core.Input;
 using Arx.Core.Library;
 using Arx.Core.Replay;
 using Arx.Core.Util;
+using Arx.Core.Voice;
 using Arx.Media;
 using Arx.Windows.Capture;
 using Arx.Windows.Diagnostics;
@@ -25,6 +26,7 @@ internal sealed class AgentApp : IDisposable
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromHours(6);
     private static readonly TimeSpan IdleBeforeUpdate = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan ReadyMessageInterval = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan DeleteAnswerTime = TimeSpan.FromSeconds(10);
 
     private readonly SettingsStore _settings;
     private readonly bool _firstRun;
@@ -36,6 +38,8 @@ internal sealed class AgentApp : IDisposable
     private readonly HotkeyListener _hotkeys;
     private readonly ProcessMeter _meter;
     private readonly LibraryStore _library = new(AppPaths.Library);
+    private readonly MarkStore _marks = new(AppPaths.Marks);
+    private readonly VoiceProcess _voice = new();
     private readonly Stopwatch _uptime = Stopwatch.StartNew();
     private readonly HashSet<string> _warnedSoftware = [];
     private string _lastReadyGame = "";
@@ -47,6 +51,11 @@ internal sealed class AgentApp : IDisposable
     private bool _warnedStorage;
     private int _ticks;
     private bool _closed;
+    private VoiceStatus _voiceStatus;
+    private bool _warnedVoice;
+    private volatile string? _lastFile;
+    private string? _toDelete;
+    private long _deleteAskedAt;
 
     public AgentApp(SettingsStore settings, bool firstRun, bool quiet, bool afterUpdate)
     {
@@ -113,6 +122,8 @@ internal sealed class AgentApp : IDisposable
         _capture.RecordingFinished += OnRecordingFinished;
         _settings.Changed += OnSettingsChanged;
         _window.CommandReceived += OnCommand;
+        _window.VoiceReceived += OnVoice;
+        _window.VoiceStatusReceived += OnVoiceStatus;
         _window.TrayClicked += OpenInterface;
         _window.Tick += OnTick;
         _window.Resumed += () => _capture.Restart("réveil du PC");
@@ -124,7 +135,7 @@ internal sealed class AgentApp : IDisposable
     {
         WindowsIntegration.SetAutostart(_settings.Current.StartWithWindows, StartArguments.Quiet);
         _settings.SaveIfMissing();
-        _window.SetTray(TrayState.Idle, Text.TipIdle);
+        _window.SetTray(TrayState.Idle, Text.TipIdle, listening: false);
         _window.ShowTray();
         _hotkeys.Start();
         _capture.Start();
@@ -164,11 +175,103 @@ internal sealed class AgentApp : IDisposable
         }
     }
 
-    public void SaveClip(long pressedAt)
+    public void SaveClip(long pressedAt, int seconds = 0)
     {
-        var result = _clips.RequestClip(pressedAt, TimeSpan.FromSeconds(_settings.Current.BufferSeconds));
+        var settings = _settings.Current;
+        if (seconds > settings.KeptSeconds) Log.Warn("clip", $"{seconds} s demandées, mais le tampon n'en garde que {settings.KeptSeconds}.");
+        var result = _clips.RequestClip(pressedAt, TimeSpan.FromSeconds(seconds == 0 ? settings.BufferSeconds : Math.Min(seconds, settings.KeptSeconds)));
         if (result == ClipRequestResult.NothingToClip) Notify(Text.NothingToClip, OverlayTone.Problem, 3, Cue.Problem);
         else Notify(Text.ClipPressed, OverlayTone.Progress, 6, Cue.Pressed);
+    }
+
+    // Voix
+
+    private void OnVoice(VoiceCommand command, long startTicks)
+    {
+        // Un instant absurde viendrait d'un autre programme, ou d'une mise en veille.
+        long now = Clock.Now, said = startTicks > now || now - startTicks > Clock.Seconds(15) ? now : startTicks;
+        bool answering = _toDelete is not null && now - _deleteAskedAt < DeleteAnswerTime.Ticks;
+        switch (command.Action)
+        {
+            // Le clip s'arrête où la phrase commence : on n'y entend pas l'ordre.
+            case VoiceAction.Clip: SaveClip(said, command.Seconds); break;
+            case VoiceAction.Mark: AddMark(said); break;
+            case VoiceAction.DeleteLast: AskDelete(now); break;
+            case VoiceAction.Yes when answering: DeleteLast(); break;
+            case VoiceAction.No when answering:
+                _toDelete = null;
+                Notify(Text.DeleteCancelled, OverlayTone.Neutral, 2);
+                break;
+        }
+    }
+
+    private void AddMark(long ticks)
+    {
+        var status = _capture.Status;
+        if (status.State != CaptureState.Capturing)
+        {
+            Notify(Text.NothingToClip, OverlayTone.Problem, 3, Cue.Problem);
+            return;
+        }
+        var utc = Clock.ToUtc(ticks);
+        ThreadPool.UnsafeQueueUserWorkItem(_ =>
+        {
+            try
+            {
+                _marks.Add(utc, status.Game);
+                Notify(Text.MarkAdded, OverlayTone.Success, 2, Cue.Saved);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn("repères", e.Message);
+                Notify(Text.MarkFailed, OverlayTone.Problem, 3, Cue.Problem);
+            }
+        }, null);
+    }
+
+    private void AskDelete(long now)
+    {
+        _toDelete = _lastFile is { } file && File.Exists(file) ? file : null;
+        _deleteAskedAt = now;
+        if (_toDelete is null) Notify(Text.NothingToDelete, OverlayTone.Problem, 3, Cue.Problem);
+        else Notify(Text.DeleteQuestion, OverlayTone.Neutral, DeleteAnswerTime.TotalSeconds, Cue.Pressed);
+    }
+
+    private void DeleteLast()
+    {
+        string file = _toDelete!;
+        _toDelete = null;
+        bool done = FolderDialogs.Recycle(file);
+        Log.Info("voix", $"{(done ? "Mis à la corbeille" : "Suppression refusée")} : {file}");
+        if (done) _lastFile = null;
+        Notify(done ? Text.Deleted : Text.DeleteFailed, done ? OverlayTone.Success : OverlayTone.Problem, 3, done ? Cue.Saved : Cue.Problem);
+    }
+
+    private void OnVoiceStatus(VoiceStatus status)
+    {
+        if (!_voice.IsRunning) return;
+        if (status == VoiceStatus.Listening) _warnedVoice = false;
+        else WarnVoice();
+        _voiceStatus = status;
+        UpdateTray(_capture.Status);
+    }
+
+    private void WarnVoice()
+    {
+        if (_warnedVoice) return;
+        _warnedVoice = true;
+        Notify(Text.VoiceProblem, OverlayTone.Problem, 5);
+    }
+
+    /// <summary>Écoute seulement pendant une partie.</summary>
+    private void UpdateVoice()
+    {
+        var settings = _settings.Current;
+        bool wanted = settings.VoiceEnabled && !_closed && _capture.Status.State != CaptureState.Idle;
+        if (!_voice.Keep(wanted, settings)) WarnVoice();
+        if (!_voice.IsRunning) _voiceStatus = VoiceStatus.Off;
+        if (!settings.VoiceEnabled) _warnedVoice = false;
+        UpdateTray(_capture.Status);
     }
 
     public void ToggleRecording()
@@ -217,11 +320,28 @@ internal sealed class AgentApp : IDisposable
     {
         string text = clip.Recovered ? Text.ClipRecovered : clip.FallbackFolder ? Text.ClipFallbackFolder : Text.ClipSaved((int)Math.Round(clip.Seconds));
         Notify(text, OverlayTone.Success, clip.FallbackFolder ? 6 : 2.5, Cue.Saved);
+        Remember(clip.Path, clip.Game, clip.StartUtc, clip.Seconds);
         FreeSpace();
+    }
+
+    private void Remember(string path, string game, DateTime startUtc, double seconds)
+    {
+        _lastFile = path;
+        if (ClipFile.FromPath(path) is not { } file) return;
+        try
+        {
+            int count = _marks.Attach(file.Key, game, startUtc, seconds);
+            if (count > 0) Log.Info("repères", $"{count} repère(s) dans {path}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn("repères", e.Message);
+        }
     }
 
     private void OnRecordingFinished(RecordingResult result)
     {
+        if (result.Error is null) Remember(result.Path, result.Game, result.StartUtc, result.Seconds);
         if (result.Error is null) Notify(Text.RecordingStopped((int)Math.Round(result.Seconds)), OverlayTone.Success, 3, Cue.Saved);
         else Notify(Text.RecordingFailed, OverlayTone.Problem, 5, Cue.Problem);
         FreeSpace();
@@ -231,7 +351,7 @@ internal sealed class AgentApp : IDisposable
     {
         if (status.State != CaptureState.Idle) _idleSince = long.MaxValue;
         else if (_idleSince == long.MaxValue) _idleSince = Clock.Now;
-        UpdateTray(status);
+        UpdateVoice();
     }
 
     private void UpdateTray(CaptureStatus status)
@@ -245,7 +365,8 @@ internal sealed class AgentApp : IDisposable
             { State: CaptureState.Capturing } => (TrayState.Ready, text.TipCapturing(status.Game)),
             _ => (TrayState.Idle, text.TipIdle),
         };
-        _window.SetTray(state, tip);
+        bool listening = _voiceStatus == VoiceStatus.Listening;
+        _window.SetTray(state, listening ? text.TipListening(tip) : tip, listening);
     }
 
     private void OnCaptureStarted(string game, SessionReady ready)
@@ -267,7 +388,7 @@ internal sealed class AgentApp : IDisposable
         }
         else if (!recently)
         {
-            Notify(Text.GameReady(wanted.ClipHotkey), OverlayTone.Neutral, 3);
+            Notify(wanted.VoiceEnabled ? Text.GameReadyVoice(wanted.ClipHotkey, wanted.VoiceIsFrench(WindowsIntegration.SystemIsFrench)) : Text.GameReady(wanted.ClipHotkey), OverlayTone.Neutral, 4);
         }
     }
 
@@ -278,7 +399,7 @@ internal sealed class AgentApp : IDisposable
         if (before.StartWithWindows != after.StartWithWindows)
             WindowsIntegration.SetAutostart(after.StartWithWindows, StartArguments.Quiet);
         if (after.StorageLimitGb > 0 && before.StorageLimitGb != after.StorageLimitGb) FreeSpace();
-        if (before.Language != after.Language) _window.Post(() => UpdateTray(_capture.Status));
+        _window.Post(UpdateVoice);
         Log.Info("réglages", $"{after}");
     }
 
@@ -312,6 +433,7 @@ internal sealed class AgentApp : IDisposable
             Log.Info("mesure", $"RAM privée {sample.PrivateWorkingSetMb:0.0} Mo, engagée {sample.CommittedMb:0.0} Mo, " +
                                $"objets .NET {GC.GetTotalMemory(false) / 1048576.0:0.0} Mo, CPU {sample.CpuPercent:0.00} %");
         }
+        UpdateVoice();
         MaintainUpdates();
     }
 
@@ -433,6 +555,7 @@ internal sealed class AgentApp : IDisposable
         _closed = true;
         Log.Info("agent", "Fermeture.");
         _hotkeys.Dispose();
+        _voice.Dispose();
         if (!_clips.WaitIdle(TimeSpan.FromSeconds(60))) Log.Warn("agent", "Sauvegardes inachevées : reprise au prochain lancement.");
         _capture.Dispose();
         _clips.Dispose();

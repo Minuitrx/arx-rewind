@@ -20,6 +20,7 @@ public sealed class Strings
     public string TipIdle => T("ARX REWIND · en attente d'un jeu", "ARX REWIND · waiting for a game");
     public string TipCapturing(string game) => T($"ARX REWIND · prêt sur {game}", $"ARX REWIND · ready on {game}");
     public string TipRecording(string game) => T($"ARX REWIND · enregistre {game}", $"ARX REWIND · recording {game}");
+    public string TipListening(string tip) => tip + T(" · micro à l'écoute", " · microphone listening");
     public string TipProblem => T("ARX REWIND · la capture a un problème", "ARX REWIND · capture problem");
 
     // Menu
@@ -45,6 +46,7 @@ public sealed class Strings
     public string AudioMicrophone => T("Mon micro", "My microphone");
     public string AudioChat => T("Discord, sur sa propre piste", "Discord, on its own track");
     public string AudioNoise => T("Réduire le bruit de fond du micro", "Reduce microphone background noise");
+    public string VoiceOption => T("Commande vocale, pendant les parties", "Voice commands, while playing");
     public string MenuGames => T("Jeux", "Games");
     public string MenuShortcuts => T("Raccourcis", "Shortcuts");
     public string MenuFeedback => T("Confirmations", "Confirmations");
@@ -118,6 +120,20 @@ public sealed class Strings
     public string ScreenshotSaved => T("Capture d'écran enregistrée", "Screenshot saved");
     public string ScreenshotFailed => T("Capture d'écran impossible", "Screenshot failed");
     public string GameReady(string key) => T($"Prêt · {key} pour garder un moment", $"Ready · {key} to keep a moment");
+    /// <param name="frenchVoice">Langue écoutée, qui peut différer de celle des textes.</param>
+    public string GameReadyVoice(string key, bool frenchVoice)
+    {
+        string phrase = frenchVoice ? "« Arx, clip ça »" : T("« Arx, clip that »", "\"Arx, clip that\"");
+        return T($"Prêt · {key} ou {phrase} · le micro écoute", $"Ready · {key} or {phrase} · microphone listening");
+    }
+    public string VoiceProblem => T("Commande vocale indisponible : vérifie ton micro. Les touches marchent toujours", "Voice commands unavailable: check your microphone. Keys still work");
+    public string MarkAdded => T("Repère posé", "Mark added");
+    public string MarkFailed => T("Repère non enregistré", "Mark not saved");
+    public string DeleteQuestion => T("Supprimer le dernier clip ? Dis « Arx, oui » ou « Arx, non »", "Delete the last clip? Say \"Arx, yes\" or \"Arx, no\"");
+    public string DeleteCancelled => T("Clip gardé", "Clip kept");
+    public string Deleted => T("Clip mis à la corbeille", "Clip moved to the recycle bin");
+    public string DeleteFailed => T("Suppression impossible", "Could not delete");
+    public string NothingToDelete => T("Aucun clip récent à supprimer", "No recent clip to delete");
     public string SoftwareEncoder => T("Encodage par le processeur : aucun encodeur de carte graphique utilisable", "Encoding on the processor: no usable graphics card encoder");
     public string CodecFallback(string codec) => T($"{codec} indisponible sur cette carte, H.264 utilisé", $"{codec} unavailable on this card, using H.264");
     public string CaptureProblem => T("La capture s'est arrêtée, nouvel essai en cours", "Capture stopped, retrying");

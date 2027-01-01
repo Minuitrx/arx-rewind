@@ -30,6 +30,9 @@ internal interface ISystemServices
     IAudioOutput OpenAudio();
     bool Recycle(string path);
     void Reveal(string path);
+
+    /// <summary>Mots que le moteur vocal ne connaît pas. Nul si la vérification est impossible.</summary>
+    Task<string[]?> UnknownVoiceWordsAsync(string[] words);
 }
 
 /// <summary>Version sans Windows, pour afficher et tester les écrans.</summary>
@@ -43,6 +46,7 @@ internal sealed class PortableServices(bool french = true) : ISystemServices
     public IAudioOutput OpenAudio() => new SilentOutput();
     public bool Recycle(string path) { File.Delete(path); return true; }
     public void Reveal(string path) { }
+    public Task<string[]?> UnknownVoiceWordsAsync(string[] words) => Task.FromResult<string[]?>([.. words.Where(w => w.Contains("xyz"))]);
 }
 
 /// <summary>Consomme le son à vitesse réelle sans rien jouer : aussi utilisé si le PC n'a pas de sortie audio.</summary>

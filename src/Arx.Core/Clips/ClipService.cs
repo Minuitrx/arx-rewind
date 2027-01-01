@@ -23,7 +23,7 @@ public interface IReplaySource
 
 public enum ClipRequestResult { Accepted, Extended, NothingToClip }
 
-public sealed record ClipSaved(string Path, string Game, double Seconds, TimeSpan Elapsed, bool Recovered, bool FallbackFolder);
+public sealed record ClipSaved(string Path, string Game, DateTime StartUtc, double Seconds, TimeSpan Elapsed, bool Recovered, bool FallbackFolder);
 
 public sealed record ClipOptions
 {
@@ -316,7 +316,7 @@ public sealed class ClipService : IDisposable
                     _writer.Write(content, temporary);
                     File.Move(temporary, path);
 
-                    saved = new ClipSaved(path, content.Epoch.Game, content.Seconds,
+                    saved = new ClipSaved(path, content.Epoch.Game, content.StartUtc, content.Seconds,
                         TimeSpan.FromTicks(Clock.Now - started), recovered, root == _fallbackFolder);
                 }
                 catch (Exception e)

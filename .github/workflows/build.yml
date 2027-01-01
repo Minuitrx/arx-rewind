@@ -30,6 +30,12 @@ jobs:
           global-json-file: global.json
       - name: FFmpeg
         run: bash build/get-ffmpeg.sh linux64
+      - uses: actions/cache@v4
+        with:
+          path: third_party/voix
+          key: voix-${{ runner.os }}-${{ hashFiles('build/voix.json', 'build/get-voix.sh') }}
+      - name: Moteur vocal
+        run: bash build/get-voix.sh
       - run: dotnet test --project tests/Arx.Core.Tests -c Release
       - run: dotnet test --project tests/Arx.Media.Tests -c Release
       - name: Écrans de l'interface
@@ -57,6 +63,12 @@ jobs:
           global-json-file: global.json
       - name: FFmpeg
         run: bash build/get-ffmpeg.sh win64
+      - uses: actions/cache@v4
+        with:
+          path: third_party/voix
+          key: voix-${{ runner.os }}-${{ hashFiles('build/voix.json', 'build/get-voix.sh') }}
+      - name: Moteur vocal
+        run: bash build/get-voix.sh
       - name: Tests unitaires sous Windows
         run: |
           dotnet test --project tests/Arx.Core.Tests -c Release
@@ -115,11 +127,18 @@ jobs:
         run: echo "version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)" >> "$GITHUB_OUTPUT"
       - name: FFmpeg
         run: bash build/get-ffmpeg.sh win64
+      - uses: actions/cache@v4
+        with:
+          path: third_party/voix
+          key: voix-${{ runner.os }}-${{ hashFiles('build/voix.json', 'build/get-voix.sh') }}
+      - name: Moteur vocal
+        run: bash build/get-voix.sh
 
       - name: Publication
         run: |
           dotnet publish src/Arx.Agent -c Release -o artifacts/publication/agent
           dotnet publish src/Arx.Measure -c Release -o artifacts/publication/mesure
+          dotnet publish src/Arx.Voice -c Release -o artifacts/publication/voix
           dotnet publish src/Arx.Studio -f net10.0-windows10.0.26100.0 -c Release -o artifacts/publication/interface
           bash build/assemble.sh
           ls -la artifacts/app
@@ -136,13 +155,13 @@ jobs:
           if ($setup.ExitCode -ne 0) { throw "L'installateur a rendu $($setup.ExitCode)" }
           $app = "$env:LOCALAPPDATA\ArxRewindApp\current"
           Get-ChildItem $app | Format-Table Name, Length
-          foreach ($file in 'ArxRewind.exe', 'ArxRewind.App.exe', 'ArxMesure.exe', 'avcodec-62.dll', 'ffmpeg.exe', 'libSkiaSharp.dll') { if (-not (Test-Path "$app\$file")) { throw "$file absent" } }
+          foreach ($file in 'ArxRewind.exe', 'ArxRewind.App.exe', 'ArxMesure.exe', 'ArxVoix.exe', 'libvosk.dll', 'voix\fr\am\final.mdl', 'voix\en\am\final.mdl', 'avcodec-62.dll', 'ffmpeg.exe', 'libSkiaSharp.dll') { if (-not (Test-Path "$app\$file")) { throw "$file absent" } }
       - name: Scénario complet avec l'application installée
         shell: pwsh
         run: |
           dotnet build tests/Arx.FakeGame -c Release -o artifacts/faux-jeu
           dotnet build tests/Arx.EndToEnd -c Release -o artifacts/scenario
-          ./artifacts/scenario/ArxBoutEnBout.exe "$env:LOCALAPPDATA\ArxRewindApp\current" "$pwd\artifacts\faux-jeu\ArxFauxJeu.exe" "$pwd\third_party\ffmpeg-win64\bin" "$pwd\artifacts\resultats"
+          ./artifacts/scenario/ArxBoutEnBout.exe "$env:LOCALAPPDATA\ArxRewindApp\current" "$pwd\artifacts\faux-jeu\ArxFauxJeu.exe" "$pwd\third_party\ffmpeg-win64\bin" "$pwd\artifacts\resultats" "$pwd\tests\donnees\voix"
           exit $LASTEXITCODE
       - name: Désinstallation
         shell: pwsh
