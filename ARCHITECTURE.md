@@ -20,6 +20,11 @@
 │  Bibliothèque, éditeur, réglages. Fermée = 0 Mo utilisé. │
 │  Pilote ffmpeg.exe, lancé pour chaque aperçu ou export.  │
 └──────────────────────────────────────────────────────────┘
+        ▲ messages « commande comprise », « micro à l'écoute »
+┌───────┴────────── ArxVoix.exe (commande vocale) ─────────┐
+│  Seulement si la voix est activée, et pendant un jeu.    │
+│  Micro → Vosk, hors ligne → commande pour l'agent.       │
+└──────────────────────────────────────────────────────────┘
 ```
 
 Un cinquième fil de l'agent, « son », lit les sources WASAPI, fabrique les pistes et les encode en AAC.
@@ -33,6 +38,7 @@ Un cinquième fil de l'agent, « son », lit les sources WASAPI, fabrique les pi
 | `src/Arx.Windows` | Direct3D 11, Windows.Graphics.Capture, Win32 | non |
 | `src/Arx.Agent` | L'exécutable de la zone de notification | non |
 | `src/Arx.Studio` | `ArxRewind.App.exe`, l'interface (Avalonia, NativeAOT) | oui, pour les tests d'écran |
+| `src/Arx.Voice` | `ArxVoix.exe`, écoute du micro et reconnaissance des commandes | non, mais le moteur et la liste de phrases sont dans `Core` et testés sous Linux |
 | `src/Arx.Measure` | `ArxMesure.exe`, mesure RAM / CPU / GPU de l'agent | non |
 | `tests/*` | Tests unitaires, faux jeu et test de bout en bout | en partie |
 
@@ -88,6 +94,14 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 - **Pistes permanentes** : source absente, la piste est muette et l'agent réessaie toutes les 3 s. Lancer Discord en pleine partie ne coupe pas le clip.
 - **Repli** : si Windows refuse le son du jeu seul, tout le son du PC est capté à la place, et le journal le dit.
 
+## La voix
+
+- **Un programme à part** : le modèle vocal pèse plus lourd que tout l'agent. Séparé, il ne coûte rien quand la voix est éteinte, et une panne du moteur ne touche ni la capture ni F8. L'agent le relance, et renonce avec un message après trois échecs.
+- **Le clip s'arrête où la phrase commence.** Micro et image sont datés par la même horloge : l'ordre « Arx, clip ça » n'est donc pas dans le clip, et le temps de reconnaissance ne fait rien perdre.
+- **Repères** : chaque « Arx, marque » est une heure UTC dans `reperes.json`. À la création d'un clip ou d'un enregistrement, ceux qui tombent dedans lui sont rattachés.
+- **Un seul processus écrit chaque fichier** : l'agent pour les repères, l'interface pour la bibliothèque.
+- Choix du moteur et mesures : [docs/VOIX.md](docs/VOIX.md).
+
 ## L'éditeur
 
 - **L'aperçu montre l'export** : les deux utilisent le même graphe de filtres FFmpeg, l'aperçu en plus petit.
@@ -116,6 +130,7 @@ Budget de 150 Mo : **tenu en CI, pas encore confirmé sur un PC de jeu.** Le pil
 - Les messages d'ARX REWIND sont exclus de la capture (`WDA_EXCLUDEFROMCAPTURE`).
 - Le micro et Discord sont enregistrés dans le tampon et les clips, sur ce PC seulement. Chaque piste se désactive.
 - L'export des journaux remplace le nom de l'utilisateur, celui du PC et le dossier personnel.
+- La commande vocale est éteinte au départ. Le son qu'elle écoute n'est ni écrit ni envoyé, et le journal ne note que les commandes comprises.
 - Aucune télémétrie. Seule connexion sortante : les mises à jour, sur GitHub.
 
 ## Format des segments
@@ -139,6 +154,7 @@ Le buffer est écrit avec l'attribut « temporaire » : Windows garde ces fichie
 | Structures FFmpeg | **FFmpeg.AutoGen.Abstractions** | MIT | Structures générées depuis les en-têtes. Les appels natifs sont déclarés à la main, compatibles AOT | *FFmpeg.AutoGen* complet : chargement par délégués |
 | Win32, Direct3D 11 | **TerraFX.Interop.Windows** | MIT | Mêmes noms que la doc Microsoft, aucune allocation, retiré par AOT si inutilisé | *Vortice* : objets gérés à chaque appel. *SharpDX* : abandonné |
 | Capture | **Projection Windows SDK** (C#/WinRT) | MIT | API officielle | *Desktop Duplication* : un seul écran entier, pas de fenêtre |
+| Commande vocale | **Vosk**, petits modèles français et anglais | Apache 2.0 | Le seul essayé qui comprenne le français de façon fiable avec une liste de phrases fermée | *sherpa-onnx* : pas de détecteur français utilisable. *Reconnaissance Windows* : dépend du pack vocal de chaque PC |
 | Installateur, mises à jour | **Velopack** | MIT | Installation sans droits admin, mises à jour différentielles depuis GitHub Releases | *Inno Setup*, *MSIX* : mises à jour à écrire soi-même, ou signature obligatoire |
 | Interface | **Avalonia** | MIT | Rendu vérifiable en CI sans écran, démarrage rapide, compatible AOT | *WPF* : pas d'AOT. *WinUI 3* : runtime à installer |
 | Tests | **xUnit v3** | Apache 2.0 | Standard | |

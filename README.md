@@ -58,6 +58,23 @@ Le jeu, ton micro et Discord ont chacun leur piste. Tu peux donc couper ta voix 
 
 **Discord enregistre la voix des autres dans tes clips.** Préviens-les, ou désactive cette piste.
 
+### La voix
+
+Désactivée au départ. Active-la dans **Réglages › Voix**, puis dis en jeu :
+
+| Phrase | Effet |
+|---|---|
+| **« Arx, clip ça »** | Garde le dernier moment |
+| **« Arx, clip les deux dernières minutes »** | Garde jusqu'à cinq minutes |
+| **« Arx, marque »** | Pose un repère, visible dans l'éditeur |
+| **« Arx, supprime le dernier »** | Demande confirmation : réponds « Arx, oui » |
+
+Fais une courte pause avant « Arx », et rien juste après la phrase. En anglais : « Arx, clip that », « Arx, mark ». Tu peux ajouter tes propres phrases.
+
+Ton micro n'est écouté que pendant une partie, sur ton PC, et rien n'en sort. Un petit micro s'affiche alors sur l'icône.
+
+### L'icône
+
 L'icône change selon l'état :
 
 | Icône | Signification |
@@ -66,6 +83,7 @@ L'icône change selon l'état :
 | Orbite avec un point orange | Prêt : F8 fonctionne |
 | Point orange au centre | Enregistrement en cours |
 | Deux arcs orange | La capture a un problème et redémarre |
+| Petit micro blanc dans l'angle | La commande vocale écoute |
 
 ## Questions
 

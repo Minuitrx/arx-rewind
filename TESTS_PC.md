@@ -1,8 +1,8 @@
-# Tests à faire sur un vrai PC · version 0.2.1
+# Tests à faire sur un vrai PC · version 0.3.0
 
 La CI vérifie ce qui peut l'être sur une machine sans carte graphique ni carte son. Le reste demande un vrai PC de jeu : c'est cette liste.
 
-- **Partie A, 30 minutes** : à faire sur n'importe quel PC, par exemple celui d'un ami.
+- **Partie A, 40 minutes** : à faire sur n'importe quel PC, par exemple celui d'un ami.
 - **Partie B** : à faire sur ton PC, quand tu y seras.
 
 Si un test échoue, note son numéro et continue.
@@ -18,6 +18,7 @@ Si un test échoue, note son numéro et continue.
 | Le son calculé reste calé sur l'image, coupe comprise | Le décalage réel entre l'image et le son |
 | Bibliothèque, recherche, favoris, purge | Le vumètre et la réduction de bruit avec un vrai micro |
 | Découpe, volumes, ralenti, texte, 9:16, fusion, taille cible | L'export par la carte graphique, sa vitesse |
+| Voix : phrases de synthèse, en français et en anglais | **Voix : une vraie personne, un vrai micro, du bruit** |
 | | Le son de l'aperçu, le collage dans Discord |
 | RAM de l'agent sous 150 Mo, sans pilote graphique | La même RAM avec un pilote graphique |
 
@@ -29,7 +30,7 @@ Si un test échoue, note son numéro et continue.
 
 ---
 
-# Partie A · 30 minutes, sur n'importe quel PC
+# Partie A · 40 minutes, sur n'importe quel PC
 
 ## 1. Installer
 
@@ -90,13 +91,28 @@ En partie, clic droit sur l'icône › **Aide et diagnostic › Mesurer RAM et C
 
 **Ce test est le seul qui dit si le budget est tenu** : la CI mesure sans pilote graphique.
 
+## 8. La voix
+
+Dans **Réglages › Voix**, active la commande vocale. Relance une partie.
+
+- [ ] Le message de début de partie dit que le micro écoute, et un petit micro apparaît sur l'icône
+- [ ] Dis 10 fois « **Arx, clip ça** », à ton volume habituel : ______ clips sur 10
+- [ ] Le clip s'arrête juste avant ta phrase
+- [ ] « **Arx, clip les deux dernières minutes** » après 3 min de jeu : le clip dure environ 2 min
+- [ ] « **Arx, marque** », puis F8 : un trait blanc est posé au bon endroit dans l'éditeur
+- [ ] « **Arx, supprime le dernier** », puis « **Arx, oui** » : le clip part à la corbeille
+- [ ] Joue 20 min en parlant normalement : ______ clips créés sans que tu le demandes
+- [ ] Coupe la commande vocale : le petit micro disparaît de l'icône
+
+Les deux nombres sont les plus utiles de toute la liste : ils disent si la voix est assez fiable.
+
 Exporte les journaux maintenant, avant de quitter le PC de ton ami.
 
 ---
 
 # Partie B · sur ton PC
 
-## 8. Anti-cheat
+## 9. Anti-cheat
 
 Commence par le jeu ou le compte auquel tu tiens le moins.
 
@@ -104,7 +120,7 @@ Commence par le jeu ou le compte auquel tu tiens le moins.
 - [ ] F8 y fonctionne, l'image du clip n'est pas noire et le son du jeu est là
 - [ ] Même chose avec Easy Anti-Cheat ou BattlEye, si tu en as un
 
-## 9. Impact sur les FPS
+## 10. Impact sur les FPS
 
 Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
@@ -115,27 +131,27 @@ Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
 - [ ] Aucune saccade nouvelle quand tu appuies sur F8
 
-## 10. Affichage
+## 11. Affichage
 
 - [ ] **Plein écran exclusif** : F8 fait un clip avec la bonne image
 - [ ] **Alt+Tab** pendant une partie : au retour, le clip suivant fonctionne
 - [ ] Jeu en **fenêtre** : ni la barre de titre ni le bureau dans le clip
 - [ ] Écran en **HDR** : couleurs ni délavées ni brûlées
 
-## 11. Son, cas particuliers
+## 12. Son, cas particuliers
 
 - [ ] Branche ou débranche le casque en pleine partie : le clip suivant a du son
 - [ ] Lance Discord **après** le jeu : sa piste se remplit en quelques secondes
 - [ ] **Appuyer pour parler** : ta voix n'est là que touche enfoncée, début du mot compris
 - [ ] **Réduction de bruit** : le souffle baisse, ta voix reste naturelle
 
-## 12. Bibliothèque
+## 13. Bibliothèque
 
 - [ ] Passe la souris sur une vignette : le clip défile
 - [ ] Favori, titre et tags sont encore là après avoir fermé la fenêtre
 - [ ] Supprimer envoie bien le fichier à la corbeille
 
-## 13. Longue durée
+## 14. Longue durée
 
 - [ ] Session de 2 h ou plus : F8 marche encore, son toujours calé, RAM stable
 - [ ] Mise en veille avec le jeu ouvert, réveil, 1 minute de jeu, F8 : clip correct

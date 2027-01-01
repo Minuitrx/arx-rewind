@@ -139,6 +139,7 @@ internal sealed class SettingsPage : UserControl, IDisposable
             string[] wanted = [.. Core.Voice.VoicePhrases.Normalize((phrases.Text ?? "").Split(','))];
             if (wanted.SequenceEqual(Now.VoicePhrases)) return;
             Change(x => x with { VoicePhrases = wanted });
+            phrases.Text = string.Join(", ", wanted);
             string[] words = [.. wanted.SelectMany(p => p.Split(' ')).Distinct()];
             if (words.Length > 0 && await _studio.Services.UnknownVoiceWordsAsync(words) is { Length: > 0 } unknown) _window.Toast(_text.VoiceUnknown(string.Join(", ", unknown)));
         }

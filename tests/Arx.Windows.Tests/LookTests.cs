@@ -57,11 +57,12 @@ public unsafe class LookTests
     {
         foreach (var state in Enum.GetValues<TrayState>())
             foreach (var (name, ring) in new[] { ("sombre", Palette.OffWhite), ("clair", TrayIcon.DarkRing) })
-                Save($"icone-{state}-{name}-{size}", size, size, p =>
-                {
-                    p.Clear(0);
-                    TrayIcon.Paint(p, size, state, ring);
-                });
+                foreach (bool listening in new[] { false, true })
+                    Save($"icone-{state}-{name}-{size}{(listening ? "-voix" : "")}", size, size, p =>
+                    {
+                        p.Clear(0);
+                        TrayIcon.Paint(p, size, state, ring, listening);
+                    });
     }
 
     [Theory]
