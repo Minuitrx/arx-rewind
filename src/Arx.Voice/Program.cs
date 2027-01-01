@@ -20,7 +20,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
-        // Sa bibliothèque de calcul réserve sinon 128 Mo par cœur. Un seul fil suffit, et laisse les autres au jeu.
+        // Un seul fil de calcul suffit largement : les autres cœurs restent au jeu.
         Environment.SetEnvironmentVariable("OPENBLAS_NUM_THREADS", "1");
         var settings = new SettingsStore(AppPaths.Settings).Current;
         bool french = settings.VoiceIsFrench(WindowsIntegration.SystemIsFrench);

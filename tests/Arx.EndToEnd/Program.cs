@@ -221,7 +221,9 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         var memory = System.Text.RegularExpressions.Regex.Matches(ReadLog(), @"RAM privée (\d+) Mo, réservée (\d+) Mo").Select(m => (Used: int.Parse(m.Groups[1].Value), Reserved: int.Parse(m.Groups[2].Value))).ToList();
         int used = memory.Count == 0 ? 0 : memory.Max(m => m.Used), reserved = memory.Count == 0 ? 0 : memory.Max(m => m.Reserved);
         Console.WriteLine($"      ArxVoix après une phrase : au plus {used} Mo de RAM privée, {reserved} Mo réservés");
-        Check("Voix : mémoire contenue pendant l'analyse", used is > 0 and < 250 && reserved < 350);
+        // Réserver n'est pas occuper : le moteur réserve 4 à 5 blocs de 128 Mo et en laisse l'essentiel vide (docs/VOIX.md).
+        Check("Voix : moins de 150 Mo de RAM pendant l'analyse", used is > 0 and < 150);
+        Check("Voix : la mémoire réservée ne dérive pas", reserved < 800);
         Check("Aucune erreur dans le journal après la voix", !ReadLog().Contains(" ERREUR "));
         settings.Update(s => s with { VoiceEnabled = false });
     }
