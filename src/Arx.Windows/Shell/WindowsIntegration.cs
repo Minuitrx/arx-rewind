@@ -13,6 +13,16 @@ public static unsafe class WindowsIntegration
 
     public static bool SystemIsFrench => (NativeMethods.GetUserDefaultUILanguage() & 0x3FF) == FrenchPrimaryLanguage;
 
+    /// <summary>Réglage « Effets d'animation » de Windows, dans Accessibilité.</summary>
+    public static unsafe bool AnimationsEnabled
+    {
+        get
+        {
+            BOOL enabled = true;
+            return Win32.SystemParametersInfoW(SPI.SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0) == 0 || enabled;
+        }
+    }
+
     public static void SetAutostart(bool enabled, string arguments)
     {
         try

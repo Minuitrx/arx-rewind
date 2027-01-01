@@ -3,7 +3,7 @@ using TerraFX.Interop.Windows;
 
 namespace Arx.Windows.Shell;
 
-public enum AgentCommand { Show = 1, Quit = 2, Clip = 3, Reload = 4 }
+public enum AgentCommand { Show = 1, Quit = 2, Clip = 3, Reload = 4, ExportLogs = 5, Measure = 6 }
 
 public enum VoiceStatus { Off, Listening, NoMicrophone, Failed }
 

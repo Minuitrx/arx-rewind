@@ -58,7 +58,7 @@ internal sealed class MainWindow : Window
             Child = Look.Row(10, _toastMark, _toastText), Background = new SolidColorBrush(Color.Parse("#161513")), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(20), Padding = new Thickness(14, 8, 18, 8), Margin = new Thickness(0, 0, 0, 24), Opacity = 0, IsHitTestVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 760,
-            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) }],
+            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = Look.Ms(180) }],
         };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); _toast.Opacity = 0; };
         _spin.Tick += (_, _) => _toastMark.Angle -= 5;
@@ -72,7 +72,9 @@ internal sealed class MainWindow : Window
         Opened += (_, _) => FitScreen();
         Activated += (_, _) => _studio.Settings.Reload();
         Closed += (_, _) => (_page.Content as IDisposable)?.Dispose();
-        ShowLibrary();
+        // Qui a déjà des clips connaît l'application : l'accueil ne s'impose qu'aux nouveaux.
+        if (_studio.Current.Welcomed || ClipFile.Scan(_studio.ClipsFolder).Count > 0) ShowLibrary();
+        else ShowWelcome();
     }
 
     /// <summary>Petit écran ou zoom élevé : la fenêtre tient toujours en entier.</summary>
@@ -95,12 +97,13 @@ internal sealed class MainWindow : Window
     {
         if (_page.Content is IDisposable old && !ReferenceEquals(old, page)) old.Dispose();
         _tabs.Children.Clear();
-        _tabs.Children.Add(Tab(_studio.Text.Clips, tab == 0, ShowLibrary));
-        _tabs.Children.Add(Tab(_studio.Text.Settings, tab == 1, ShowSettings));
+        if (page is not WelcomePage)
+        {
+            _tabs.Children.Add(Tab(_studio.Text.Clips, tab == 0, ShowLibrary));
+            _tabs.Children.Add(Tab(_studio.Text.Settings, tab == 1, ShowSettings));
+        }
         _page.Content = page;
-        page.Opacity = 0;
-        page.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) }];
-        Dispatcher.UIThread.Post(() => page.Opacity = 1, DispatcherPriority.Background);
+        Look.FadeIn(page, 160);
     }
 
     private static Button Tab(string label, bool active, Action open)
@@ -115,6 +118,8 @@ internal sealed class MainWindow : Window
     {
         Navigate(new LibraryPage(this), 0);
     }
+
+    public void ShowWelcome() => Navigate(new WelcomePage(this), -1);
 
     public void ShowSettings() => Navigate(new SettingsPage(this), 1);
 
@@ -224,7 +229,6 @@ internal sealed class MainWindow : Window
             string target = Path.Combine(Arx.Core.Config.AppPaths.Work, name + ".mp4");
             Progress(text.Compressing(0));
             var result = await new Exporter(_studio.Tool).RunAsync(project, target, new ExportSettings { MaxBytes = limit, ForceEncode = project.Parts.Any(p => p.Media.VideoCodec != "h264") }, // Discord ne lit pas toujours le reste
-               
                 new Progress<double>(p => { if (_spin.IsEnabled) Progress(text.Compressing((int)(p * 100))); }));
             Log.Info("partage", $"{result.Path} : {result.Bytes / 1e6:0.0} Mo en {result.Elapsed.TotalSeconds:0.0} s ({(result.Copied ? "recopie" : result.Encoder)})");
             await CopyFileAsync(result.Path);

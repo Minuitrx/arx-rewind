@@ -15,6 +15,9 @@ internal sealed class WindowsServices : ISystemServices
     public IAudioOutput OpenAudio() => new Output();
     public bool Recycle(string path) => FolderDialogs.Recycle(path);
     public void Reveal(string path) => FolderDialogs.Reveal(path);
+    public bool Motion => WindowsIntegration.AnimationsEnabled;
+    public bool ExportLogs() => AgentWindow.Send(AgentCommand.ExportLogs);
+    public bool OpenMeasure() => AgentWindow.Send(AgentCommand.Measure);
 
     public async Task<string[]?> UnknownVoiceWordsAsync(string[] words)
     {

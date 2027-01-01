@@ -84,7 +84,50 @@ internal sealed class UiText(bool french)
     public string MoveLeft => T("Avancer", "Move earlier");
     public string ChooseClip => T("Choisir un clip à ajouter", "Choose a clip to add");
 
+    // Accueil
+    public string Continue => T("Continuer", "Continue");
+    public string WelcomeDone => T("C'est parti", "Let's go");
+    public string WelcomeTitle => T("Tu joues. ARX garde.", "You play. ARX keeps.");
+    public Func<string, bool, string> WelcomeText => (key, _) => T($"Les derniers instants de ton jeu sont toujours en réserve. Un beau moment ? Appuie sur {key} juste après : il devient un clip.", $"The last moments of your game are always on hand. Something great happened? Press {key} right after, and it becomes a clip.");
+    public string WelcomeSoundTitle => T("Le jeu, toi et tes amis", "The game, you and your friends");
+    public Func<string, bool, string> WelcomeSoundText => (_, _) => T("Chacun a sa piste. Tu pourras couper ta voix ou celle de Discord après coup.", "Each one gets its own track. You can mute your voice or Discord afterwards.");
+    public string WelcomeVoiceTitle => T("Ou dis-le, simplement", "Or just say it");
+    public Func<string, bool, string> WelcomeVoiceText => (_, voice) => voice
+        ? T("« Arx, clip ça », sans lâcher ta souris. C'est facultatif, et ça se change à tout moment dans les réglages.", "« Arx, clip ça », without letting go of your mouse. It is optional, and you can change it any time in the settings.")
+        : T("« Arx, clip that », sans lâcher ta souris. C'est facultatif, et ça se change à tout moment dans les réglages.", "\"Arx, clip that\", without letting go of your mouse. It is optional, and you can change it any time in the settings.");
+
     // Réglages
+    public string BufferHint => T("Disque : peu de RAM utilisée. Mémoire : aucune écriture sur le disque.", "Disk: uses little RAM. Memory: writes nothing to the disk.");
+    public string Encoder => T("Encodeur", "Encoder");
+    public string EncoderHint => T("Automatique choisit ta carte graphique. À changer seulement en cas de problème.", "Automatic picks your graphics card. Change it only if something goes wrong.");
+    public string EncoderName(EncoderChoice e) => e switch { EncoderChoice.Auto => Automatic, EncoderChoice.Amf => "AMD", EncoderChoice.Nvenc => "NVIDIA", EncoderChoice.Qsv => "Intel", _ => T("Processeur", "Processor") };
+    public string Source => T("Image capturée", "What is captured");
+    public string SourceHint => T("Automatique filme la fenêtre du jeu, et l'écran si le jeu ne se laisse pas filmer.", "Automatic records the game window, or the screen if the game cannot be recorded.");
+    public string GameWindow => T("Fenêtre du jeu", "Game window");
+    public string WholeScreen => T("Écran entier", "Entire screen");
+    public string Cursor => T("Montrer la souris", "Show the mouse");
+    public string SecGames => T("Jeux", "Games");
+    public string MissingGame => T("Un jeu n'est pas reconnu ?", "A game is not recognized?");
+    public string MissingGameHint => T("Choisis son fichier .exe. Les jeux Steam, Epic et la plupart des autres sont trouvés seuls.", "Choose its .exe file. Steam, Epic and most other games are found on their own.");
+    public string ChooseProgram => T("Choisir le programme", "Choose program");
+    public string Programs => T("Programmes", "Programs");
+    public string AddedGame(string exe) => T($"{exe} · ajouté par toi", $"{exe} · added by you");
+    public string IgnoredGame(string exe) => T($"{exe} · jamais capturé", $"{exe} · never captured");
+    public string NoGameChoice => T("Aucun jeu ajouté ou exclu.", "No game added or excluded.");
+    public string DesktopToo => T("Capturer aussi le bureau", "Also capture the desktop");
+    public string DesktopHint => T("Hors des jeux, tout ton écran est gardé en réserve, messages compris.", "Outside games, your whole screen is kept on hand, messages included.");
+    public string SecHelp => T("Aide", "Help");
+    public string ExportLogs => T("Un problème ?", "Something wrong?");
+    public string ExportLogsHint => T("Crée un fichier zip sur ton bureau, à envoyer. Ton nom n'y figure pas.", "Creates a zip file on your desktop for you to send. Your name is not in it.");
+    public string ExportLogsAction => T("Exporter les journaux", "Export logs");
+    public string Measure => T("RAM et processeur", "RAM and processor");
+    public string MeasureHint => T("Lance la mesure, puis retourne dans ton jeu pendant une minute.", "Start measuring, then go back to your game for a minute.");
+    public string MeasureAction => T("Mesurer", "Measure");
+    public string Guide => T("Revoir l'accueil", "See the introduction again");
+    public string GuideAction => T("Ouvrir", "Open");
+    public string AgentAbsent => T("ARX REWIND ne tourne pas près de l'horloge. Relance-le depuis le menu Démarrer.", "ARX REWIND is not running near the clock. Start it again from the Start menu.");
+    public string Version(string version) => $"ARX REWIND {version}";
+    public string VoiceTalkNote(string key) => T($"La voix écoute aussi quand {key} n'est pas enfoncée. Le clip, lui, respecte toujours cette touche.", $"Voice also listens while {key} is not held. Your clips still respect that key.");
     public string SecClips => T("Clips", "Clips");
     public string SecVideo => T("Vidéo", "Video");
     public string SecSound => T("Son", "Sound");

@@ -11,6 +11,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
 
 namespace Arx.Studio;
 
@@ -25,6 +26,19 @@ internal static class Look
     public static readonly IBrush Line = Tint(0.12), Raised = Tint(0.055), Hover = Tint(0.10), Clear = Brushes.Transparent;
 
     public static IBrush Tint(double opacity) => new SolidColorBrush(OffWhite, opacity).ToImmutable();
+
+    /// <summary>Faux si la personne a coupé les animations dans Windows : tout apparaît alors d'un coup.</summary>
+    public static bool Motion { get; set; } = true;
+
+    public static TimeSpan Ms(double milliseconds) => Motion ? TimeSpan.FromMilliseconds(milliseconds) : TimeSpan.Zero;
+
+    public static void FadeIn(Control control, double milliseconds)
+    {
+        if (!Motion) return;
+        control.Opacity = 0;
+        control.Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = Ms(milliseconds) }];
+        Dispatcher.UIThread.Post(() => control.Opacity = 1, DispatcherPriority.Background);
+    }
 
     public static void Apply(Application app)
     {
@@ -110,7 +124,7 @@ internal static class Look
             [!ContentPresenter.HorizontalContentAlignmentProperty] = button[!ContentControl.HorizontalContentAlignmentProperty],
             BorderThickness = new Thickness(1),
             VerticalContentAlignment = VerticalAlignment.Center,
-            Transitions = [new BrushTransition { Property = ContentPresenter.BackgroundProperty, Duration = TimeSpan.FromMilliseconds(130) }],
+            Transitions = [new BrushTransition { Property = ContentPresenter.BackgroundProperty, Duration = Ms(130) }],
         };
         scope.Register(presenter.Name, presenter);
         return presenter;
@@ -189,6 +203,10 @@ internal sealed class OrbitMark : Control
 {
     public static readonly StyledProperty<double> AngleProperty = AvaloniaProperty.Register<OrbitMark, double>(nameof(Angle), 225);
     static OrbitMark() => AffectsRender<OrbitMark>(AngleProperty);
+
+    /// <summary>Les prochains changements d'angle deviennent un mouvement.</summary>
+    public void Animate(double milliseconds) =>
+        Transitions = [new DoubleTransition { Property = AngleProperty, Duration = Look.Ms(milliseconds), Easing = new Avalonia.Animation.Easings.CubicEaseInOut() }];
 
     /// <summary>Position du point, en degrés dans le sens horaire depuis la droite.</summary>
     public double Angle { get => GetValue(AngleProperty); set => SetValue(AngleProperty, value); }

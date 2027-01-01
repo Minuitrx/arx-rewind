@@ -411,6 +411,8 @@ internal sealed class AgentApp : IDisposable
             case AgentCommand.Quit: MessageWindow.Quit(); break;
             case AgentCommand.Clip: SaveClip(Clock.Now); break;
             case AgentCommand.Reload: _settings.Reload(); break;
+            case AgentCommand.ExportLogs: ExportLogs(); break;
+            case AgentCommand.Measure: OpenMeasureTool(); break;
         }
     }
 

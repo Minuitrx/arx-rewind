@@ -26,6 +26,9 @@ public sealed record Settings
 
     public UiLanguage Language { get; init; } = UiLanguage.Auto;
 
+    /// <summary>L'accueil du premier lancement a été suivi jusqu'au bout.</summary>
+    public bool Welcomed { get; init; }
+
     public int BufferSeconds { get; init; } = 30;
     public BufferMode BufferMode { get; init; } = BufferMode.Disk;
 

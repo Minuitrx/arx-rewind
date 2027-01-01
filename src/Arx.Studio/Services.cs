@@ -31,6 +31,13 @@ internal interface ISystemServices
     bool Recycle(string path);
     void Reveal(string path);
 
+    /// <summary>Animations voulues par la personne, dans les réglages d'accessibilité de Windows.</summary>
+    bool Motion { get; }
+
+    /// <summary>Demandes à l'agent. Faux s'il ne tourne pas.</summary>
+    bool ExportLogs();
+    bool OpenMeasure();
+
     /// <summary>Mots que le moteur vocal ne connaît pas. Nul si la vérification est impossible.</summary>
     Task<string[]?> UnknownVoiceWordsAsync(string[] words);
 }
@@ -46,6 +53,9 @@ internal sealed class PortableServices(bool french = true) : ISystemServices
     public IAudioOutput OpenAudio() => new SilentOutput();
     public bool Recycle(string path) { File.Delete(path); return true; }
     public void Reveal(string path) { }
+    public bool Motion => true;
+    public bool ExportLogs() => false;
+    public bool OpenMeasure() => false;
     public Task<string[]?> UnknownVoiceWordsAsync(string[] words) => Task.FromResult<string[]?>([.. words.Where(w => w.Contains("xyz"))]);
 }
 
@@ -75,6 +85,7 @@ internal sealed class Studio(SettingsStore settings, LibraryStore library, FFmpe
     public FFmpegTool Tool { get; } = tool;
     public ISystemServices Services { get; } = services;
     public Settings Current => Settings.Current;
+    public string Version { get; } = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Studio).Assembly)?.InformationalVersion.Split('+')[0] ?? "";
     public UiText Text => new(Current.Language == UiLanguage.French || (Current.Language == UiLanguage.Auto && Services.SystemIsFrench));
     public string ClipsFolder => Current.ClipsFolder ?? AppPaths.DefaultClips;
 

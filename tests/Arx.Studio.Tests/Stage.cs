@@ -54,12 +54,12 @@ internal static class Stage
             .. roles.SelectMany((r, i) => new[] { $"-metadata:s:a:{i}", $"handler_name={r}" }), "-shortest", file]).GetAwaiter().GetResult();
     }
 
-    public static Studio NewStudio(bool french = true, string? clips = null)
+    public static Studio NewStudio(bool french = true, string? clips = null, bool welcomed = true)
     {
         string folder = Path.Combine(Home, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         var settings = new SettingsStore(Path.Combine(folder, "reglages.json"));
-        settings.Update(s => s with { ClipsFolder = clips ?? Clips, Language = french ? UiLanguage.French : UiLanguage.English });
+        settings.Update(s => s with { Welcomed = welcomed, ClipsFolder = clips ?? Clips, Language = french ? UiLanguage.French : UiLanguage.English });
         return new Studio(settings, new LibraryStore(Path.Combine(folder, "bibliotheque.json")).Load(), Tool, new PortableServices());
     }
 

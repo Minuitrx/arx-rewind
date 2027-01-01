@@ -33,6 +33,69 @@ public class ScreenTests
     });
 
     [Fact]
+    public Task La_bibliotheque_se_parcourt_au_clavier() => Stage.Run(async () =>
+    {
+        var window = Stage.Open(Stage.NewStudio());
+        await Stage.Settle();
+        var page = (LibraryPage)window.Page!;
+        string? Focused() => window.FocusManager?.GetFocusedElement() is Control c ? Avalonia.Automation.AutomationProperties.GetName(c) : null;
+        var frames = Stage.All<Border>(page).Where(b => b.Focusable).ToList();
+        Assert.True(frames.Count >= 4);
+        frames[0].Focus(NavigationMethod.Tab);
+        string first = Focused()!;
+        Assert.StartsWith("Counter-Strike 2, Aujourd'hui", first);
+        async Task Press(Key key)
+        {
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            await Stage.Settle(120);
+        }
+        await Press(Key.Right);
+        Assert.NotEqual(first, Focused());
+        await Stage.Picture(window, "clavier");
+        await Press(Key.Left);
+        Assert.Equal(first, Focused());
+        await Press(Key.Down);
+        Assert.Contains("Hier", Focused());
+        await Press(Key.Up);
+        await Press(Key.Enter);
+        await Stage.Until(() => window.Page is EditorPage);
+        window.Close();
+    });
+
+    [Fact]
+    public Task L_accueil_guide_le_premier_lancement() => Stage.Run(async () =>
+    {
+        var studio = Stage.NewStudio(clips: Path.Combine(Stage.Home, "neuf"), welcomed: false);
+        var window = Stage.Open(studio);
+        var page = Assert.IsType<WelcomePage>(window.Page);
+        await Stage.Settle(900);
+        await Stage.Picture(window, "accueil-1");
+        Stage.Click(page, "1 min");
+        Assert.Equal(60, studio.Current.BufferSeconds);
+        Stage.Click(page, "Continuer");
+        await Stage.Settle(900);
+        await Stage.Picture(window, "accueil-2");
+        ((ToggleSwitch)Stage.Named(page, "Discord sur sa propre piste")).IsChecked = false;
+        Assert.False(studio.Current.ChatAudio);
+        Stage.Click(page, "Retour");
+        Assert.Equal(0, page.Step);
+        Stage.Click(page, "Continuer");
+        Stage.Click(page, "Continuer");
+        await Stage.Settle(900);
+        await Stage.Picture(window, "accueil-3");
+        Assert.False(studio.Current.VoiceEnabled);
+        Stage.Click(page, "C'est parti");
+        Assert.True(studio.Current.Welcomed);
+        Assert.IsType<LibraryPage>(window.Page);
+        window.Close();
+
+        // Une personne qui a déjà des clips n'est pas dérangée.
+        var old = Stage.Open(Stage.NewStudio(welcomed: false));
+        Assert.IsType<LibraryPage>(old.Page);
+        old.Close();
+    });
+
+    [Fact]
     public Task Une_bibliotheque_vide_explique_quoi_faire() => Stage.Run(async () =>
     {
         var window = Stage.Open(Stage.NewStudio(french: false, clips: Path.Combine(Stage.Home, "vide")));
@@ -78,6 +141,21 @@ public class ScreenTests
         await Stage.Until(() => Stage.All<TextBlock>(window).Any(t => t.Text?.Contains("Mot inconnu du moteur vocal : xyz") == true));
         phrases.BringIntoView(new Rect(0, 0, 10, 330));
         await Stage.Picture(window, "reglages-voix");
+
+        // Le sommaire mène à chaque section. Un jeu ajouté se retire.
+        ((SettingsPage)window.Page!).AddGame("MonJeu.exe");
+        window.ShowSettings();
+        page = (Visual)window.Page!;
+        await Stage.Settle();
+        Stage.Click(page, "Jeux");
+        await Stage.Picture(window, "reglages-jeux");
+        Assert.Contains(Stage.All<TextBlock>(page), t => t.Text == "MonJeu.exe · ajouté par toi");
+        Stage.Click(page, "Retirer");
+        Assert.Empty(studio.Current.CustomGames);
+        Stage.Click(page, "Aide");
+        Stage.Click(page, "Exporter les journaux");
+        await Stage.Picture(window, "reglages-aide");
+        Assert.Contains(Stage.All<TextBlock>(window), t => t.Text?.StartsWith("ARX REWIND ne tourne pas") == true);
         window.Close();
     });
 

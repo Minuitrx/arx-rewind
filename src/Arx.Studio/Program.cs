@@ -29,6 +29,7 @@ internal static class Program
             Thumbnails.Clean(AppPaths.Work, TimeSpan.FromDays(1));
             Thumbnails.Clean(AppPaths.Thumbnails, TimeSpan.FromDays(60));
             StudioApp.Studio = studio;
+            Look.Motion = services.Motion;
             var builder = AppBuilder.Configure<StudioApp>().UsePlatformDetect().WithInterFont();
 #if WINDOWS
             builder.AfterSetup(_ => single.Shown += () => Dispatcher.UIThread.Post(StudioApp.BringToFront));

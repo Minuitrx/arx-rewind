@@ -1,15 +1,12 @@
 using Arx.Core.Config;
-using Arx.Core.Input;
 using Arx.Core.Library;
 using Arx.Core.Util;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
 
 namespace Arx.Studio;
 
@@ -19,9 +16,9 @@ internal sealed class SettingsPage : UserControl, IDisposable
     private readonly MainWindow _window;
     private readonly Studio _studio;
     private readonly UiText _text;
-    private readonly DispatcherTimer _meterTimer = new() { Interval = TimeSpan.FromMilliseconds(40) };
-    private readonly LevelBar _level = new() { Height = 6, VerticalAlignment = VerticalAlignment.Center };
-    private IMicrophoneMeter? _meter;
+    private readonly SettingsControls _controls;
+    private readonly ScrollViewer _scroll = new();
+    private readonly List<(Button Link, Control Section)> _index = [];
 
     public SettingsPage(MainWindow window)
     {
@@ -29,24 +26,53 @@ internal sealed class SettingsPage : UserControl, IDisposable
         _studio = window.Studio;
         _studio.Settings.Reload();
         _text = _studio.Text;
-        _meterTimer.Tick += (_, _) => _level.Value = _meter?.Level ?? 0;
-        Content = new ScrollViewer { Content = Build() };
+        _controls = new SettingsControls(window);
+        Content = Build();
     }
 
     private Settings Now => _studio.Current;
-
-    private void Change(Func<Settings, Settings> change)
-    {
-        _studio.Change(change);
-        _meter?.Update(Now);
-    }
+    private void Change(Func<Settings, Settings> change) => _controls.Change(change);
+    private static Control Row(string label, Control value, string? hint = null) => SettingsControls.Row(label, value, hint);
+    private Control Toggle(string label, bool value, Action<bool> apply, string? hint = null) => _controls.Toggle(label, value, apply, hint);
+    private Control KeyButton(Func<string?> read, Func<Settings, string?, Settings> write, bool optional = false) => _controls.KeyButton(read, write, optional);
+    private static string Decibels(double value) => $"{(value > 0 ? "+" : "")}{value:0} dB";
 
     private Control Build()
     {
-        var page = Look.Column(34, Clips(), Video(), Sound(), Voice(), Storage(), Sharing(), General());
-        page.MaxWidth = 760;
-        page.Margin = new Thickness(32, 18, 32, 60);
-        return page;
+        (string Title, Control Section)[] sections =
+        [
+            (_text.SecClips, Clips()), (_text.SecVideo, Video()), (_text.SecSound, Sound()), (_text.SecVoice, Voice()), (_text.SecGames, Games()),
+            (_text.SecStorage, Storage()), (_text.SecShare, Sharing()), (_text.SecGeneral, General()), (_text.SecHelp, Help()),
+        ];
+        var page = Look.Column(34, [.. sections.Select(x => x.Section)]);
+        page.MaxWidth = 720;
+        page.Margin = new Thickness(0, 18, 32, 60);
+        var index = Look.Column(2);
+        index.Margin = new Thickness(26, 22, 24, 0);
+        index.Width = 130;
+        foreach (var (title, section) in sections)
+        {
+            var link = Look.Button(title, () => _scroll.Offset = new Vector(0, Math.Min(section.Bounds.Top, _scroll.Extent.Height - _scroll.Viewport.Height)));
+            link.HorizontalAlignment = HorizontalAlignment.Left;
+            index.Children.Add(link);
+            _index.Add((link, section));
+        }
+        _scroll.Content = page;
+        _scroll.ScrollChanged += (_, _) => MarkSection();
+        var layout = new DockPanel();
+        DockPanel.SetDock(index, Dock.Left);
+        layout.Children.Add(index);
+        layout.Children.Add(_scroll);
+        MarkSection();
+        return layout;
+    }
+
+    /// <summary>Le sommaire suit la lecture. Tout en bas, c'est la dernière section qui compte.</summary>
+    private void MarkSection()
+    {
+        bool bottom = _scroll.Offset.Y > 0 && _scroll.Offset.Y + _scroll.Viewport.Height >= _scroll.Extent.Height - 1;
+        int current = bottom ? _index.Count - 1 : Math.Max(0, _index.FindLastIndex(x => x.Section.Bounds.Top <= _scroll.Offset.Y + 60));
+        for (int i = 0; i < _index.Count; i++) _index[i].Link.Foreground = i == current ? Look.Ink : Look.Quiet;
     }
 
     private Control Section(string title, params Control[] rows)
@@ -59,50 +85,24 @@ internal sealed class SettingsPage : UserControl, IDisposable
         return column;
     }
 
-    private static Control Row(string label, Control value, string? hint = null)
-    {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 24 };
-        var words = Look.Column(3, Look.Text(label, 14));
-        words.VerticalAlignment = VerticalAlignment.Center;
-        if (hint is not null) words.Children.Add(Look.Wrapped(hint));
-        value.VerticalAlignment = VerticalAlignment.Center;
-        value.HorizontalAlignment = HorizontalAlignment.Right;
-        value.MaxWidth = 440;
-        Grid.SetColumn(value, 1);
-        grid.Children.Add(words);
-        grid.Children.Add(value);
-        return grid;
-    }
-
-    private Control Toggle(string label, bool value, Action<bool> apply, string? hint = null)
-    {
-        var toggle = new ToggleSwitch { IsChecked = value, OnContent = null, OffContent = null, MinWidth = 0 };
-        Avalonia.Automation.AutomationProperties.SetName(toggle, label);
-        toggle.IsCheckedChanged += (_, _) => apply(toggle.IsChecked == true);
-        return Row(label, toggle, hint);
-    }
-
     private Control Clips() => Section(_text.SecClips,
         Row(_text.ClipLength, Look.Choice(new[] { 15, 30, 60, 120, 300, 600 }.Append(Now.BufferSeconds).Distinct().Order().Select(s => (s, _text.Duration(s))), Now.BufferSeconds, s => Change(x => x with { BufferSeconds = s }))),
         Row(_text.ClipKey, KeyButton(() => Now.ClipHotkey, (s, k) => s with { ClipHotkey = k! })),
         Row(_text.RecordKey, KeyButton(() => Now.RecordingHotkey, (s, k) => s with { RecordingHotkey = k! })),
         Row(_text.ScreenshotKey, KeyButton(() => Now.ScreenshotHotkey, (s, k) => s with { ScreenshotHotkey = k! })),
-        Row(_text.BufferPlace, Look.Choice([(BufferMode.Disk, _text.OnDisk), (BufferMode.Memory, _text.InMemory)], Now.BufferMode, m => Change(x => x with { BufferMode = m }))));
+        Row(_text.BufferPlace, Look.Choice([(BufferMode.Disk, _text.OnDisk), (BufferMode.Memory, _text.InMemory)], Now.BufferMode, m => Change(x => x with { BufferMode = m })), _text.BufferHint));
 
     private Control Video() => Section(_text.SecVideo,
         Row(_text.Quality, Look.Choice(Enum.GetValues<VideoQuality>().Select(q => (q, _text.QualityName(q))), Now.Quality, q => Change(x => x with { Quality = q }))),
         Row(_text.Resolution, Look.Choice([(720, "720p"), (1080, "1080p"), (1440, "1440p"), (2160, "4K"), (0, _text.GameSize)], Now.MaxHeight, h => Change(x => x with { MaxHeight = h }))),
         Row(_text.Rate, Look.Choice([(30, "30"), (60, "60"), (120, "120")], Now.Fps, f => Change(x => x with { Fps = f }))),
-        Row(_text.Format, Look.Choice([(VideoCodec.H264, "H.264"), (VideoCodec.Hevc, "HEVC"), (VideoCodec.Av1, "AV1")], Now.Codec, c => Change(x => x with { Codec = c })), _text.FormatHint));
+        Row(_text.Format, Look.Choice([(VideoCodec.H264, "H.264"), (VideoCodec.Hevc, "HEVC"), (VideoCodec.Av1, "AV1")], Now.Codec, c => Change(x => x with { Codec = c })), _text.FormatHint),
+        Row(_text.Encoder, Look.Choice(Enum.GetValues<EncoderChoice>().Select(e => (e, _text.EncoderName(e))), Now.Encoder, e => Change(x => x with { Encoder = e })), _text.EncoderHint),
+        Row(_text.Source, Look.Choice([(CaptureTarget.Auto, _text.Automatic), (CaptureTarget.Window, _text.GameWindow), (CaptureTarget.Monitor, _text.WholeScreen)], Now.Target, t => Change(x => x with { Target = t })), _text.SourceHint),
+        Toggle(_text.Cursor, Now.CaptureCursor, on => Change(x => x with { CaptureCursor = on })));
 
     private Control Sound()
     {
-        var devices = new List<(string? Id, string Name)> { (null, _text.DefaultDevice) };
-        devices.AddRange(_studio.Services.Microphones().Select(m => ((string?)m.Id, m.Name)));
-        var combo = new ComboBox { Width = 300, ItemsSource = devices.Select(d => d.Name).ToList(), SelectedIndex = Math.Max(0, devices.FindIndex(d => d.Id == Now.MicrophoneDevice)) };
-        Avalonia.Automation.AutomationProperties.SetName(combo, _text.Device);
-        combo.SelectionChanged += (_, _) => { if (combo.SelectedIndex >= 0) Change(x => x with { MicrophoneDevice = devices[combo.SelectedIndex].Id }); };
-
         var gainText = Look.Text(Decibels(Now.MicrophoneGainDb), 12, Look.Quiet);
         gainText.Width = 52;
         gainText.TextAlignment = TextAlignment.Right;
@@ -110,21 +110,12 @@ internal sealed class SettingsPage : UserControl, IDisposable
         Avalonia.Automation.AutomationProperties.SetName(gain, _text.Gain);
         gain.ValueChanged += (_, e) => { gainText.Text = Decibels(e.NewValue); Change(x => x with { MicrophoneGainDb = e.NewValue }); };
 
-        _level.Width = 220;
-        Button test = null!;
-        test = Look.Button(_text.Test, () =>
-        {
-            if (_meter is null) StartMeter();
-            else StopMeter();
-            test.Content = _meter is null ? _text.Test : _text.StopTest;
-        }, "raised");
-
         return Section(_text.SecSound,
             Toggle(_text.GameSound, Now.GameAudio, on => Change(x => x with { GameAudio = on })),
             Toggle(_text.DiscordTrack, Now.ChatAudio, on => Change(x => x with { ChatAudio = on }), _text.DiscordHint),
             Toggle(_text.Microphone, Now.MicrophoneAudio, on => Change(x => x with { MicrophoneAudio = on })),
-            Row(_text.Device, combo),
-            Row(_text.Level, Look.Row(14, _level, test)),
+            Row(_text.Device, _controls.Devices()),
+            Row(_text.Level, _controls.MeterRow()),
             Row(_text.Gain, Look.Row(8, gain, gainText)),
             Toggle(_text.Noise, Now.NoiseReduction, on => Change(x => x with { NoiseReduction = on }), _text.NoiseHint),
             Row(_text.PushToTalk, KeyButton(() => Now.PushToTalkKey, (s, k) => s with { PushToTalkKey = k }, optional: true)));
@@ -154,6 +145,7 @@ internal sealed class SettingsPage : UserControl, IDisposable
             foreach (var (phrase, effect) in _text.VoiceCommands(Now.VoiceIsFrench(_studio.Services.SystemIsFrench)))
                 commands.Children.Add(Look.Column(1, Look.Text(phrase, 13), Look.Wrapped(effect)));
             if (Now.BufferMode == BufferMode.Memory) commands.Children.Add(Look.Wrapped(_text.VoiceMemoryNote));
+            if (Now.PushToTalkKey is { } key) commands.Children.Add(Look.Wrapped(_text.VoiceTalkNote(key)));
         }
         ShowCommands();
         return Section(_text.SecVoice,
@@ -163,22 +155,52 @@ internal sealed class SettingsPage : UserControl, IDisposable
             commands);
     }
 
-    private static string Decibels(double value) => $"{(value > 0 ? "+" : "")}{value:0} dB";
+    // Jeux
 
-    private void StartMeter()
+    private Control Games()
     {
-        _meter = _studio.Services.OpenMeter(Now);
-        if (_meter is not null) _meterTimer.Start();
+        var host = new StackPanel { Spacing = 8 };
+        void Show()
+        {
+            host.Children.Clear();
+            void Entry(string name, string detail, Func<Settings, Settings> remove)
+            {
+                var button = Look.Button(_text.RemovePart, () => { Change(remove); Show(); }, hint: $"{_text.RemovePart} {name}");
+                var line = new DockPanel();
+                DockPanel.SetDock(button, Dock.Right);
+                line.Children.Add(button);
+                line.Children.Add(Look.Column(1, Look.Text(name, 13), Look.Text(detail, 12, Look.Quiet)));
+                host.Children.Add(line);
+            }
+            foreach (var game in Now.CustomGames)
+                Entry(game.Name, _text.AddedGame(game.Exe), x => x with { CustomGames = [.. x.CustomGames.Where(g => g.Exe != game.Exe)] });
+            foreach (string exe in Now.IgnoredGames)
+                Entry(Path.GetFileNameWithoutExtension(exe), _text.IgnoredGame(exe), x => x with { IgnoredGames = [.. x.IgnoredGames.Where(g => g != exe)] });
+            if (host.Children.Count == 0) host.Children.Add(Look.Wrapped(_text.NoGameChoice));
+        }
+        Show();
+        return Section(_text.SecGames,
+            Row(_text.MissingGame, Look.Button(_text.ChooseProgram, () => PickGame(Show), "raised"), _text.MissingGameHint),
+            host,
+            Toggle(_text.DesktopToo, Now.CaptureDesktop, on => Change(x => x with { CaptureDesktop = on }), _text.DesktopHint));
     }
 
-    private void StopMeter()
+    private async void PickGame(Action done)
     {
-        _meterTimer.Stop();
-        if (_meter?.Problem is { } problem) _window.Toast(problem);
-        _meter?.Dispose();
-        _meter = null;
-        _level.Value = 0;
+        var picked = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = _text.MissingGame, FileTypeFilter = [new FilePickerFileType(_text.Programs) { Patterns = ["*.exe"] }],
+        });
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) return;
+        AddGame(Path.GetFileName(path));
+        done();
     }
+
+    internal void AddGame(string exe) => Change(x => x with
+    {
+        CustomGames = [.. x.CustomGames.Where(g => !g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)), new CustomGame { Exe = exe, Name = Path.GetFileNameWithoutExtension(exe) }],
+        IgnoredGames = [.. x.IgnoredGames.Where(g => !g.Equals(exe, StringComparison.OrdinalIgnoreCase))],
+    });
 
     private Control Storage()
     {
@@ -231,88 +253,15 @@ internal sealed class SettingsPage : UserControl, IDisposable
         Toggle(_text.Sounds, Now.Sound, on => Change(x => x with { Sound = on })),
         Toggle(_text.Overlay, Now.Overlay, on => Change(x => x with { Overlay = on })));
 
-    // Touches
-
-    private Control KeyButton(Func<string?> read, Func<Settings, string?, Settings> write, bool optional = false)
+    private Control Help()
     {
-        var button = new Button { MinWidth = 120, HorizontalContentAlignment = HorizontalAlignment.Center };
-        button.Classes.Add("arx");
-        button.Classes.Add("raised");
-        bool learning = false;
-        void Show() => button.Content = read() ?? _text.AlwaysOpen;
-        void Finish(string? key)
-        {
-            learning = false;
-            var next = write(Now, key);
-            string[] keys = [next.ClipHotkey, next.RecordingHotkey, next.ScreenshotHotkey, .. next.PushToTalkKey is { } talk ? new[] { talk } : []];
-            if (key is not null && keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() < keys.Length) _window.Toast(_text.KeyUsed);
-            else Change(s => write(s, key));
-            Show();
-        }
-        button.Click += (_, _) => { learning = true; button.Content = _text.PressKey; };
-        button.LostFocus += (_, _) => { learning = false; Show(); };
-        button.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (!learning) return;
-            e.Handled = true;
-            if (e.Key == Key.Escape)
-            {
-                if (optional) Finish(null);
-                else { learning = false; Show(); }
-                return;
-            }
-            if (KeyNames.From(e.Key, e.KeyModifiers) is { } name) Finish(name);
-        }, RoutingStrategies.Tunnel);
-        if (optional)
-            button.AddHandler(PointerPressedEvent, (_, e) =>
-            {
-                var kind = e.GetCurrentPoint(button).Properties.PointerUpdateKind;
-                string? name = kind switch { PointerUpdateKind.MiddleButtonPressed => "Mouse3", PointerUpdateKind.XButton1Pressed => "Mouse4", PointerUpdateKind.XButton2Pressed => "Mouse5", _ => null };
-                if (!learning || name is null) return;
-                e.Handled = true;
-                Finish(name);
-            }, RoutingStrategies.Tunnel);
-        Show();
-        return button;
+        Button Ask(string label, Func<bool> send) => Look.Button(label, () => { if (!send()) _window.Toast(_text.AgentAbsent); }, "raised");
+        return Section(_text.SecHelp,
+            Row(_text.ExportLogs, Ask(_text.ExportLogsAction, _studio.Services.ExportLogs), _text.ExportLogsHint),
+            Row(_text.Measure, Ask(_text.MeasureAction, _studio.Services.OpenMeasure), _text.MeasureHint),
+            Row(_text.Guide, Look.Button(_text.GuideAction, _window.ShowWelcome, "raised")),
+            Look.Text(_text.Version(_studio.Version), 12, Look.Quiet));
     }
 
-    public void Dispose() => StopMeter();
-}
-
-internal static class KeyNames
-{
-    /// <summary>Nom utilisé dans les réglages, ou nul si la touche ne peut pas servir de raccourci.</summary>
-    public static string? From(Key key, KeyModifiers modifiers)
-    {
-        string name = key switch
-        {
-            >= Key.D0 and <= Key.D9 => ((int)(key - Key.D0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            >= Key.NumPad0 and <= Key.NumPad9 => "Num" + (int)(key - Key.NumPad0),
-            Key.Snapshot => "PrintScreen", Key.Scroll => "ScrollLock", Key.Back => "Backspace",
-            Key.Multiply => "Num*", Key.Add => "NumPlus", Key.Subtract => "Num-", Key.Decimal => "Num.", Key.Divide => "Num/",
-            Key.PageUp => "PageUp", Key.PageDown => "PageDown",
-            _ => key.ToString(),
-        };
-        string prefix = (modifiers.HasFlag(KeyModifiers.Control) ? "Ctrl+" : "") + (modifiers.HasFlag(KeyModifiers.Alt) ? "Alt+" : "") + (modifiers.HasFlag(KeyModifiers.Shift) ? "Shift+" : "");
-        return Hotkey.TryParse(prefix + name, out var hotkey) ? hotkey.ToString() : null;
-    }
-}
-
-/// <summary>Vumètre : une ligne qui se remplit, orange quand le micro sature.</summary>
-internal sealed class LevelBar : Control
-{
-    private double _value;
-
-    public double Value
-    {
-        get => _value;
-        set { _value = Math.Max(value, _value - 0.03); InvalidateVisual(); }
-    }
-
-    public override void Render(DrawingContext context)
-    {
-        double shown = Math.Clamp((20 * Math.Log10(Math.Max(_value, 1e-4)) + 60) / 60, 0, 1);
-        context.DrawRectangle(Look.Line, null, new RoundedRect(new Rect(Bounds.Size), 3));
-        if (shown > 0.01) context.DrawRectangle(shown > 0.95 ? Look.Accent : Look.Ink, null, new RoundedRect(new Rect(0, 0, Bounds.Width * shown, Bounds.Height), 3));
-    }
+    public void Dispose() => _controls.Dispose();
 }

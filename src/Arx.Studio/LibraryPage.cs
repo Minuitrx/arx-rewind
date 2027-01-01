@@ -32,6 +32,7 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private FileSystemWatcher? _watcher;
     private List<ClipFile> _files = [];
+    private List<Row> _rows = [];
     private string _filter = "";
     private int _columns = 4;
 
@@ -146,6 +147,7 @@ internal sealed class LibraryPage : DockPanel, IDisposable
                 first = false;
             }
         }
+        _rows = rows;
         _list.ItemsSource = rows;
         _empty.IsVisible = rows.Count == 0;
         if (rows.Count > 0) return;
@@ -156,6 +158,9 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     private Control EmptyState(UiText text)
     {
         var mark = new OrbitMark { Width = 92, Height = 92, HorizontalAlignment = HorizontalAlignment.Center };
+        // Un tour à rebours à l'arrivée, puis plus rien ne bouge.
+        mark.Animate(1400);
+        mark.AttachedToVisualTree += (_, _) => mark.Angle = -135;
         var title = Look.Text(text.EmptyTitle, 20, weight: FontWeight.SemiBold);
         var hint = Look.Wrapped(text.EmptyText(_studio.Current.ClipHotkey), 14);
         title.HorizontalAlignment = HorizontalAlignment.Center;
@@ -177,6 +182,21 @@ internal sealed class LibraryPage : DockPanel, IDisposable
         }
         content.Children.Add(cards);
         return content;
+    }
+
+    /// <summary>Flèches du clavier : la vignette voisine, même si elle n'est pas encore à l'écran.</summary>
+    private void MoveFocus(ClipFile from, int across, int down)
+    {
+        int row = _rows.FindIndex(r => r.Files.Contains(from));
+        if (row < 0) return;
+        int column = Array.IndexOf(_rows[row].Files, from) + across;
+        if (column < 0) { row--; column = int.MaxValue; }
+        else if (column >= _rows[row].Files.Length && across > 0) { row++; column = 0; }
+        row += down;
+        if (row < 0 || row >= _rows.Count) return;
+        var target = _rows[row].Files[Math.Min(column, _rows[row].Files.Length - 1)];
+        _list.ScrollIntoView(row);
+        Dispatcher.UIThread.Post(() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(_list).OfType<ClipCard>().FirstOrDefault(c => c.File == target)?.FocusFrame(), DispatcherPriority.Background);
     }
 
     // Actions sur un clip
@@ -284,15 +304,30 @@ internal sealed class LibraryPage : DockPanel, IDisposable
         _list.ItemsSource = null;
     }
 
+    /// <summary>Vignette annoncée comme un bouton par les lecteurs d'écran.</summary>
+    private sealed class CardFrame : Border
+    {
+        protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+        private sealed class Peer(Control owner) : Avalonia.Automation.Peers.ControlAutomationPeer(owner)
+        {
+            protected override Avalonia.Automation.Peers.AutomationControlType GetAutomationControlTypeCore() => Avalonia.Automation.Peers.AutomationControlType.Button;
+        }
+    }
+
     /// <summary>Un clip : vignette qui se parcourt au survol, titre, jeu et heure.</summary>
     private sealed class ClipCard : StackPanel
     {
         private readonly LibraryPage _page;
         private readonly ClipFile _file;
+        private readonly CardFrame _frame;
         private readonly StripView _strip = new() { Height = 150 };
         private readonly TextBlock _duration = Look.Text("", 11.5, weight: FontWeight.Medium);
         private readonly Border _badge;
         private readonly CancellationTokenSource _cancel = new();
+
+        public ClipFile File => _file;
+        public void FocusFrame() => _frame.Focus(NavigationMethod.Directional);
 
         public ClipCard(LibraryPage page, ClipFile file)
         {
@@ -314,9 +349,14 @@ internal sealed class LibraryPage : DockPanel, IDisposable
             star.HorizontalAlignment = HorizontalAlignment.Right;
             star.VerticalAlignment = VerticalAlignment.Top;
             star.Opacity = notes.Favorite ? 1 : 0;
-            star.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(120) }];
+            star.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = Look.Ms(120) }];
 
-            var frame = new Border { ClipToBounds = true, CornerRadius = new CornerRadius(8), Background = Look.Raised, Cursor = new Cursor(StandardCursorType.Hand), Child = new Panel { Children = { _strip, _badge, star } } };
+            var ring = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), BorderBrush = Look.Ink, IsVisible = false, IsHitTestVisible = false };
+            var frame = _frame = new CardFrame { Focusable = true, ClipToBounds = true, CornerRadius = new CornerRadius(8), Background = Look.Raised, Cursor = new Cursor(StandardCursorType.Hand), Child = new Panel { Children = { _strip, _badge, star, ring } } };
+            Avalonia.Automation.AutomationProperties.SetName(frame, $"{notes.Title ?? file.Game}, {text.Day(file.Date, DateTime.Now)} {file.Date:HH:mm}");
+            frame.GotFocus += (_, e) => ring.IsVisible = e.NavigationMethod != NavigationMethod.Pointer;
+            frame.LostFocus += (_, _) => ring.IsVisible = false;
+            frame.KeyDown += OnKey;
             frame.PointerEntered += (_, _) => star.Opacity = 1;
             frame.PointerExited += (_, _) => { star.Opacity = page._studio.Library.Get(file.Key).Favorite ? 1 : 0; _strip.Progress = null; };
             frame.PointerMoved += (_, e) => _strip.Progress = Math.Clamp(e.GetPosition(frame).X / frame.Bounds.Width, 0, 1);
@@ -337,6 +377,23 @@ internal sealed class LibraryPage : DockPanel, IDisposable
             Children.Add(frame);
             Children.Add(labels);
             ContextRequested += (_, e) => { page.MenuFor(file).Open(this); e.Handled = true; };
+        }
+
+        private void OnKey(object? sender, KeyEventArgs e)
+        {
+            // L'étoile est dans la vignette : ses propres touches ne nous regardent pas.
+            if (e.Source != _frame || e.KeyModifiers != KeyModifiers.None) return;
+            e.Handled = true;
+            switch (e.Key)
+            {
+                case Key.Enter or Key.Space: _page.Open(_file); break;
+                case Key.Left: _page.MoveFocus(_file, -1, 0); break;
+                case Key.Right: _page.MoveFocus(_file, 1, 0); break;
+                case Key.Up: _page.MoveFocus(_file, 0, -1); break;
+                case Key.Down: _page.MoveFocus(_file, 0, 1); break;
+                case Key.Delete: _page.Delete(_file); break;
+                default: e.Handled = false; break;
+            }
         }
 
         private static bool IsInside(Avalonia.Visual visual, Avalonia.Visual parent)
