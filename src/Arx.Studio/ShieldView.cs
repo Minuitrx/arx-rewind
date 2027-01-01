@@ -14,11 +14,14 @@ internal sealed class ZoneChoice(string path, ShieldZone zone)
     public bool? Blur { get; set; }
 }
 
+/// <param name="Box">Place dans l'image de sortie, en fractions.</param>
+internal readonly record struct ShownZone(ZoneChoice Choice, Box Box);
+
 /// <summary>Par-dessus l'aperçu : le contour des zones à l'instant affiché, et le tracé d'une zone à la souris.</summary>
 internal sealed class ShieldView : Control
 {
-    private IReadOnlyList<ZoneChoice> _zones = [];
-    private double _time, _aspect = 16.0 / 9;
+    private IReadOnlyList<ShownZone> _zones = [];
+    private double _aspect = 16.0 / 9;
     private Point? _from;
     private Point _to;
     private bool _drawing;
@@ -28,10 +31,9 @@ internal sealed class ShieldView : Control
     /// <summary>Zone tracée à la main, en fractions de l'image.</summary>
     public event Action<Box>? Drawn;
 
-    public void Show(IReadOnlyList<ZoneChoice> zones, double time, double aspect)
+    public void Show(IReadOnlyList<ShownZone> zones, double aspect)
     {
         _zones = zones;
-        _time = time;
         _aspect = aspect;
         InvalidateVisual();
     }
@@ -65,10 +67,9 @@ internal sealed class ShieldView : Control
         var picture = Picture;
         // Un fond invisible, pour recevoir la souris partout pendant le tracé.
         if (_drawing) context.FillRectangle(new SolidColorBrush(Colors.Black, 0.35), new Rect(Bounds.Size));
-        foreach (var choice in _zones)
+        foreach (var (choice, box) in _zones)
         {
-            if (choice.Blur == false || _time < choice.Zone.Start || _time > choice.Zone.End) continue;
-            var box = choice.Zone.Box;
+            if (choice.Blur == false || box.Area <= 0) continue;
             var area = new Rect(picture.X + box.X * picture.Width, picture.Y + box.Y * picture.Height, box.Width * picture.Width, box.Height * picture.Height);
             var pen = choice.Blur is null ? new Pen(Look.Accent, 2) : new Pen(Look.Tint(0.5), 1);
             context.DrawRectangle(null, pen, new RoundedRect(area.Inflate(2), 4));

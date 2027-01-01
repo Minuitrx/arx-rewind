@@ -84,7 +84,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
 
     internal EditProject Project => new()
     {
-        Parts = [.. _parts.Select(WithMasks).Select(WithWords)], Volumes = new Dictionary<AudioRole, double>(_volumes), Shape = _shape, Fill = _fill, CropX = _cropX, SubtitleFolder = _subtitleFolder,
+        Parts = [.. _parts.Select(WithMasks).Select(WithWords).Select(WithAngles)], Volumes = new Dictionary<AudioRole, double>(_volumes), Shape = _shape, Fill = _fill, CropX = _cropX, SubtitleFolder = _subtitleFolder,
         Overlays = _overlay is null ? [] : [new EditOverlay(_overlay, 0, _parts.Sum(p => p.Seconds) + 1)],
     };
 
@@ -131,7 +131,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
         var caption = new TextBox { PlaceholderText = _text.TextHint, MaxLength = 80 };
         caption.TextChanged += (_, _) => { _caption = caption.Text ?? ""; RenderCaption(); Changed(); };
         var content = Look.Column(22,
-            Section(_text.Speed, _speedHost), Section(_text.Volume, _soundHost), Section(_text.Framing, _framingHost),
+            Section(_text.Speed, _speedHost), Section(_text.Volume, _soundHost), Section(_text.Framing, _framingHost), Section(_text.Pov, _povHost),
             Section(_text.TextLabel, Look.Column(6, caption, Look.Wrapped(_text.TextWhen))), Section(_text.Subtitles, _subtitleHost), Section(_text.Shield, _shieldHost));
         content.Margin = new Thickness(20, 8, 24, 24);
         return new Border { Width = 288, Child = new ScrollViewer { Content = content }, BorderBrush = Look.Line, BorderThickness = new Thickness(1, 0, 0, 0) };
@@ -215,7 +215,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
             for (int i = 0; i < _parts.Count; i++)
             {
                 int index = i;
-                var button = Look.Button($"{i + 1}  ·  {Seconds(_parts[i].Seconds)}{(_parts[i].Speed == 1 ? "" : "  " + SpeedName(_parts[i].Speed))}", () => Select(index), "chip");
+                var button = Look.Button($"{i + 1}  ·  {Seconds(_parts[i].Seconds)}{(_parts[i].Speed == 1 ? "" : "  " + SpeedName(_parts[i].Speed))}{CameraName(_parts[i])}", () => Select(index), "chip");
                 button.Classes.Set("on", i == _selected);
                 _partList.Children.Add(button);
             }
@@ -223,9 +223,17 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
             _partList.Children.Add(Look.Button(_text.RemovePart, RemovePart));
         }
         _partList.Children.Add(Look.Button("+  " + _text.AddClip, AddClip));
+        BuildPov();
         BuildShield();
         BuildSubtitles();
     }
+
+    private string CameraName(EditPart part) => FriendsOf(part.Path) is not { Count: > 0 } friends ? "" : "  ·  " + part.View.Layout switch
+    {
+        ViewLayout.Split => _text.SplitScreen,
+        ViewLayout.Inset => _text.Inset,
+        _ => part.View.Main == 0 ? _text.You : friends[part.View.Main - 1].Name,
+    };
 
     private string SpeedName(double speed) => speed switch { 0.25 => "×¼", 0.5 => "×½", 1.5 when _text.IsFrench => "×1,5", _ => "×" + speed.ToString("0.##", CultureInfo.InvariantCulture) };
 
@@ -455,7 +463,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
 
     private async void Share()
     {
-        if (_exporting || _scanning || AskAboutZones(Share)) return;
+        if (_exporting || _scanning || _syncing || AskAboutZones(Share)) return;
         _exporting = true;
         _player.Stop();
         UpdateLabels();
@@ -465,7 +473,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
 
     private async void Export()
     {
-        if (_exporting || _scanning || AskAboutZones(Export)) return;
+        if (_exporting || _scanning || _syncing || AskAboutZones(Export)) return;
         _exporting = true;
         _player.Stop();
         UpdateLabels();

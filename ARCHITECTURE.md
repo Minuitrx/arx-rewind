@@ -117,6 +117,13 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 - **Sous-titres** : un script ASS, dessiné par libass dans le même graphe FFmpeg que le reste. L'aperçu et l'export sont donc identiques.
 - Choix du moteur, mesures et limites : [docs/PAROLES.md](docs/PAROLES.md).
 
+## Le Multi-POV
+
+- **Un morceau de montage peut avoir plusieurs caméras** : le clip, et jusqu'à trois fichiers d'amis avec leur décalage. Coupes, ralenti, sous-titres, bouclier et export n'ont pas de cas particulier.
+- **Calage** : heure du clip, puis corrélation de sons. Méthode, mesures et limites : [docs/MULTI-POV.md](docs/MULTI-POV.md).
+- **Son** : toujours celui du clip principal.
+- Les fichiers reçus sont lus par FFmpeg, jamais exécutés. Le pseudo qu'ils contiennent est raccourci et seulement affiché.
+
 ## Le bouclier de partage
 
 - **Lecture du texte** : `Windows.Media.Ocr`, intégré à Windows. Hors ligne, rien à télécharger, rien à ajouter à l'installateur. Il lui faut au moins une langue installée avec sa reconnaissance de texte.

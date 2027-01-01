@@ -60,6 +60,12 @@ Dans l'éditeur, **Sous-titres** affiche les paroles dans la vidéo, mot à mot.
 
 Tes clips sont écoutés sur ton PC, quand la fenêtre est ouverte, et jamais pendant une partie.
 
+### Monter la même action vue par tes amis
+
+Dans l'éditeur, **Points de vue › Ajouter la vue d'un ami** : choisis son clip, les deux vues se calent toutes seules. Choisis ensuite **Partagé**, **Incrusté**, ou laisse **Alterner les caméras** proposer un montage.
+
+Pour donner ta vue à un ami : **Envoyer ma vue à un ami**, puis Ctrl+V dans Discord.
+
 ### Cacher tes infos privées
 
 Dans l'éditeur, section **Infos privées** : **Chercher dans l'image**. ARX REWIND repère les e-mails, les adresses IP, les notifications Discord de Windows et les pseudos de ta liste (**Réglages › Partage**). Tu choisis **Flouter** ou **Laisser** pour chaque zone. **Tracer une zone** cache tout le reste.

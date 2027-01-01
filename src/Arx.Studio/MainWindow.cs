@@ -232,7 +232,7 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>Prépare une version sous la taille visée, puis la place dans le presse-papiers.</summary>
-    public async Task CopySmallAsync(EditProject project, string name)
+    public async Task CopySmallAsync(EditProject project, string name, bool forFriend = false)
     {
         var text = _studio.Text;
         try
@@ -240,7 +240,7 @@ internal sealed class MainWindow : Window
             long limit = _studio.Current.ShareTargetMb * 1_000_000L;
             string target = Path.Combine(Arx.Core.Config.AppPaths.Work, name + ".mp4");
             Progress(text.Compressing(0));
-            var result = await new Exporter(_studio.Tool).RunAsync(project, target, new ExportSettings { MaxBytes = limit, ForceEncode = project.Parts.Any(p => p.Media.VideoCodec != "h264") }, // Discord ne lit pas toujours le reste
+            var result = await new Exporter(_studio.Tool).RunAsync(project, target, new ExportSettings { MaxBytes = limit, ForceEncode = project.Parts.Any(p => p.Media.VideoCodec != "h264"), ForFriend = forFriend, Player = forFriend ? _studio.Current.PlayerName : null }, // Discord ne lit pas toujours le reste
                 new Progress<double>(p => { if (_spin.IsEnabled) Progress(text.Compressing((int)(p * 100))); }));
             Log.Info("partage", $"{result.Path} : {result.Bytes / 1e6:0.0} Mo en {result.Elapsed.TotalSeconds:0.0} s ({(result.Copied ? "recopie" : result.Encoder)})");
             await CopyFileAsync(result.Path);

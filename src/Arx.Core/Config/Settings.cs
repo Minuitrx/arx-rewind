@@ -92,6 +92,9 @@ public sealed record Settings
     /// <summary>Pseudos et noms que le bouclier de partage doit chercher dans l'image.</summary>
     public string[] PrivateNames { get; init; } = [];
 
+    /// <summary>Nom montré à tes amis quand tu leur envoies ta vue d'une action.</summary>
+    public string? PlayerName { get; init; }
+
     public bool Sound { get; init; } = true;
     public bool Overlay { get; init; } = true;
 
@@ -126,6 +129,7 @@ public sealed record Settings
             MicrophoneGainDb = double.IsFinite(MicrophoneGainDb) ? Math.Clamp(MicrophoneGainDb, -20, 30) : 0,
             PushToTalkKey = Hotkey.TryParse(PushToTalkKey, out _) ? PushToTalkKey : null,
             ShareTargetMb = Math.Clamp(ShareTargetMb, 2, 500),
+            PlayerName = string.IsNullOrWhiteSpace(PlayerName) ? null : PlayerName.Trim() is { Length: > 24 } name ? name[..24] : PlayerName.Trim(),
             StorageLimitGb = Math.Clamp(StorageLimitGb, 0, 100_000),
             PrivateNames = [.. (PrivateNames ?? []).Where(n => n is not null).Select(n => n.Trim()).Where(n => n.Length is >= 3 and <= 40).Distinct(StringComparer.OrdinalIgnoreCase).Take(30)],
             VoiceLanguage = Enum.IsDefined(VoiceLanguage) ? VoiceLanguage : defaults.VoiceLanguage,

@@ -1,3 +1,4 @@
+using Arx.Core.Editing;
 using Arx.Core.Config;
 using Arx.Core.Library;
 using Arx.Core.Replay;
@@ -300,6 +301,86 @@ public class ScreenTests
         await Stage.Picture(bare, "reglages-paroles-absent");
         Assert.Contains(Stage.All<TextBlock>(bare), t => t.Text == "Télécharger");
         bare.Close();
+    });
+
+    /// <summary>La même action filmée par deux joueurs : chacun sa voix dans son micro, l'autre en retard dans Discord.</summary>
+    private static (string Mine, string Friend) TwoViews(string folder)
+    {
+        string voices = Path.Combine(Stage.Root, "tests", "donnees", "voix");
+        string Clip(string target, double start, double length, int mic, int chat, string back, string beam, string player)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            string cut = $"atrim={FFmpegTool.Number(start)}:{FFmpegTool.Number(start + length)},asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo,asplit";
+            string Voice(int input, int delay) => $"[{input}]aresample=48000,adelay={(input == 2 ? 6000 : 10000) + delay}[c{input}];[{input + 2}]aresample=48000,adelay={(input == 2 ? 15000 : 19000) + delay}[d{input}];[c{input}][d{input}]amix=2:normalize=0,apad=whole_dur=30,{cut}";
+            Stage.Tool.RunAsync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", $"gradients=s=1280x720:c0={back}:c1={beam}:c2={back}:n=3:speed=0.01:r=20:d=30", "-f", "lavfi", "-i", $"anoisesrc=color=pink:a=0.04:r=48000:d=30:seed={mic}",
+                "-i", Path.Combine(voices, "parole-toi.wav"), "-i", Path.Combine(voices, "parole-discord.wav"), "-i", Path.Combine(voices, "fr-deux-minutes.wav"), "-i", Path.Combine(voices, "fr-supprime.wav"),
+                "-filter_complex", $"[0]trim={FFmpegTool.Number(start)}:{FFmpegTool.Number(start + length)},setpts=PTS-STARTPTS[v];{Voice(mic, 0)}[m][m2];{Voice(chat, 160)}[h][h2];[1]{cut}[g][g2];[m2][h2][g2]amix=3:normalize=0[x]",
+                "-map", "[v]", "-map", "[x]", "-map", "[g]", "-map", "[m]", "-map", "[h]", "-c:v", "libopenh264", "-b:v", "3M", "-g", "30", "-c:a", "aac",
+                "-metadata:s:a:0", "handler_name=arx-mix", "-metadata:s:a:1", "handler_name=arx-game", "-metadata:s:a:2", "handler_name=arx-microphone", "-metadata:s:a:3", "handler_name=arx-chat",
+                "-metadata", $"comment={{\"arx\":1,\"startUtc\":\"{new DateTime(2027, 1, 1, 20, 0, 0, DateTimeKind.Utc).AddSeconds(start):O}\"{player}}}", target]).GetAwaiter().GetResult();
+            return target;
+        }
+        return (Clip(Path.Combine(folder, "clips", "Rocket League", "Rocket League 2027-01-01 21-00-25.mp4"), 2, 24, 2, 3, "0x13263c", "0x4a8fc9", ""),
+            Clip(Path.Combine(folder, "recu", "vue de Nina.mp4"), 4.5, 23, 3, 2, "0x3a1c14", "0xd08a5a", ",\"player\":\"Nina\""));
+    }
+
+    [Fact]
+    public Task La_vue_d_un_ami_se_cale_et_se_monte() => Stage.Run(async () =>
+    {
+        string folder = Directory.CreateTempSubdirectory("arx-vues-").FullName;
+        var (mine, friend) = await Task.Run(() => TwoViews(folder));
+        var studio = Stage.NewStudio(clips: Path.Combine(folder, "clips"));
+        var window = Stage.Open(studio);
+        window.OpenEditor(ClipFile.FromPath(mine)!);
+        await Stage.Until(() => window.Page is EditorPage);
+        var page = (EditorPage)window.Page!;
+        await Stage.Until(() => Stage.All<Image>(page).First().Source is not null);
+
+        // Un jeu tourne : le calage attend.
+        ((PortableServices)studio.Services).GameRunning = true;
+        await page.AddFriendAsync(friend);
+        Assert.Empty(page.Project.Parts[0].Angles);
+        ((PortableServices)studio.Services).GameRunning = false;
+        await page.AddFriendAsync(friend);
+        var angle = Assert.Single(page.Project.Parts[0].Angles);
+        Assert.InRange(angle.Offset, -2.53, -2.47);
+        Assert.Equal(ViewLayout.Split, page.Project.Parts[0].View.Layout);
+        page.SeekTo(9);
+        await Stage.Settle(1500);
+        await Stage.Picture(window, "pov-partage");
+        Assert.Equal("Calé au son", Stage.All<TextBlock>(page).Select(t => t.Text).FirstOrDefault(t => t?.StartsWith("Calé") == true));
+
+        // Une zone tracée sur la moitié droite appartient à la vue de Nina.
+        page.AddZone(new Box(0.6, 0.2, 0.1, 0.1));
+        Assert.Empty(page.Project.Parts[0].Masks);
+        var mask = Assert.Single(page.Project.Parts[0].Angles[0].Masks);
+        Assert.InRange(mask.Box.X, 0.34, 0.36);
+        Assert.InRange(mask.Box.Width, 0.099, 0.101);
+
+        Stage.Click(page, "Incrusté");
+        await Stage.Settle(1500);
+        await Stage.Picture(window, "pov-incruste");
+        Stage.Click(page, "Plus tôt");
+        Assert.Equal(angle.Offset + 0.05, page.Project.Parts[0].Angles[0].Offset, 6);
+        await Stage.Settle(300);
+        Assert.Contains(Stage.All<TextBlock>(page), t => t.Text == "Calé à la main");
+
+        page.AutoCamera();
+        await Stage.Until(() => page.Project.Parts.Count > 1);
+        Assert.Contains(page.Project.Parts, p => p.Visible is [1]);
+        Assert.Contains(page.Project.Parts, p => p.Visible is [0]);
+        Assert.Equal(24, page.Project.Seconds, 1);
+        await Stage.Settle(1500);
+        await Stage.Picture(window, "pov-cameras");
+        int shots = page.Project.Parts.Count;
+        page.AutoCamera();
+        await Stage.Settle(1500);
+        Assert.Equal(shots, page.Project.Parts.Count);
+
+        Stage.Click(page, "Retirer");
+        Assert.All(page.Project.Parts, p => Assert.Equal([0], p.Visible));
+        window.Close();
+        Directory.Delete(folder, true);
     });
 
     /// <summary>Lit toujours la même adresse au même endroit, et une notification pendant quelques images.</summary>

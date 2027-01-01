@@ -144,6 +144,43 @@ internal sealed class UiText(bool french)
     public string OpenSpeechSettings => T("Voir dans les réglages", "Open settings");
     public string TranscribeNow => T("Écouter ce clip", "Process this clip");
 
+    // Multi-POV
+    public string Pov => T("Points de vue", "Points of view");
+    public string PovWhat => T("Un ami était là ? Ajoute son clip : les deux vues se calent toutes seules, au son.", "Was a friend there? Add their clip: both views line up by themselves, using the sound.");
+    public string AddFriend => T("Ajouter la vue d'un ami", "Add a friend's view");
+    public string SendMyView => T("Envoyer ma vue à un ami", "Send my view to a friend");
+    public string SendHint(int megabytes) => T($"Ce morceau, en moins de {megabytes} Mo, à coller dans Discord", $"This part, under {megabytes} MB, to paste in Discord");
+    public string You => T("Toi", "You");
+    public string Friend(int number) => number == 1 ? T("Ami", "Friend") : T($"Ami {number}", $"Friend {number}");
+    public string SplitScreen => T("Partagé", "Split");
+    public string Inset => T("Incrusté", "Inset");
+    public string BigView => T("En grand", "Full size");
+    public string NotFilmedHere => T("Ton ami ne filmait pas à ce moment.", "Your friend was not recording at that time.");
+    public string ViewEverywhere => T("Cette vue partout", "Use this view everywhere");
+    public string AutoCamera => T("Alterner les caméras", "Switch cameras");
+    public string AutoCameraHint => T("Montre la personne qui parle ou à qui il arrive quelque chose", "Shows whoever is talking or in the action");
+    public string ChoosingCameras => T("Choix des caméras…", "Choosing cameras…");
+    public string CamerasChosen(int shots) => shots < 2 ? T("Une seule caméra suffit ici.", "One camera is enough here.") : T($"{shots} plans. Clique sur l'un d'eux pour le changer.", $"{shots} shots. Click one to change it.");
+    public string Syncing => T("Calage des deux vues…", "Lining up both views…");
+    public string SyncDone => T("Vues calées au son.", "Views lined up by sound.");
+    public string SyncToCheck => T("Calage approximatif. Vérifie, puis ajuste avec Plus tôt et Plus tard.", "Rough match. Check it, then adjust with Earlier and Later.");
+    public string SyncFailed => T("Aucun son en commun. Cale les vues à la main.", "No sound in common. Line up the views by hand.");
+    public string SyncedBySound => T("Calé au son", "Lined up by sound");
+    public string SyncedRoughly => T("Calé à peu près, à vérifier", "Roughly lined up, please check");
+    public string SyncedByClock => T("Calé sur l'heure des PC, à vérifier", "Lined up by PC clocks, please check");
+    public string SyncedByHand => T("Calé à la main", "Lined up by hand");
+    public string NotSynced => T("Non calé", "Not lined up");
+    public string Earlier => T("Plus tôt", "Earlier");
+    public string Later => T("Plus tard", "Later");
+    public string EarlierHint(string name) => T($"L'action arrive plus tôt chez {name}", $"The action comes earlier for {name}");
+    public string LaterHint(string name) => T($"L'action arrive plus tard chez {name}", $"The action comes later for {name}");
+    public string Remove => T("Retirer", "Remove");
+    public string AlreadyThere => T("Cette vue est déjà là, ou il y en a déjà quatre.", "This view is already there, or you already have four.");
+    public string MyView => T("ma vue", "my view");
+    public string ViewOf(string name) => T($"vue de {name}", $"{name}'s view");
+    public string PlayerName => T("Ton pseudo", "Your name");
+    public string PlayerNameHint => T("Écrit dans les clips que tu envoies à tes amis depuis Points de vue.", "Written in the clips you send to friends from Points of view.");
+
     // Accueil
     public string Continue => T("Continuer", "Continue");
     public string WelcomeDone => T("C'est parti", "Let's go");

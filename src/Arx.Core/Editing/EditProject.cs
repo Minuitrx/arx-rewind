@@ -27,7 +27,17 @@ public sealed record EditPart
     /// <summary>Ce qui s'y dit, à afficher en sous-titres. Instants dans le fichier d'origine.</summary>
     public IReadOnlyList<SpokenWord> Words { get; init; } = [];
 
+    /// <summary>Les autres points de vue sur la même action.</summary>
+    public IReadOnlyList<EditAngle> Angles { get; init; } = [];
+    public EditView View { get; init; } = new();
+
     public double Seconds => (Out - In) / Speed;
+
+    /// <summary>Caméras qui ont filmé une partie au moins de ce morceau. La première est le clip lui-même.</summary>
+    public IReadOnlyList<int> Cameras => [0, .. Enumerable.Range(1, Angles.Count).Where(i => Angles[i - 1] is var a && Math.Min(Out + a.Offset, a.Media.Seconds) - Math.Max(In + a.Offset, 0) > 0.2)];
+
+    /// <summary>Caméras visibles avec la vue choisie.</summary>
+    public IReadOnlyList<int> Visible => View.Layout == ViewLayout.Single ? [Cameras.Contains(View.Main) ? View.Main : 0] : Cameras;
 
     /// <summary>Les zones cachées qui tombent dans la partie gardée.</summary>
     public IEnumerable<EditMask> ActiveMasks => Masks.Where(m => m.Start < Out && m.End > In);
@@ -85,7 +95,7 @@ public sealed record EditProject
     {
         get
         {
-            if (Parts.Count != 1 || Shape != FrameShape.Original || Overlays.Count > 0 || HasSubtitles || Parts[0].Speed != 1 || Parts[0].ActiveMasks.Any()) return false;
+            if (Parts.Count != 1 || Shape != FrameShape.Original || Overlays.Count > 0 || HasSubtitles || Parts[0].Speed != 1 || Parts[0].Visible is not [0] || Parts[0].ActiveMasks.Any()) return false;
             return Volumes.All(v => Math.Abs(v.Value - 1) < 0.001 || Parts[0].Media.Audio.All(t => t.Role != v.Key));
         }
     }

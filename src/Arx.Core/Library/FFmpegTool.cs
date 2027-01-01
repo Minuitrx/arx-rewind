@@ -20,6 +20,9 @@ public sealed record MediaInfo
 
     /// <summary>Heure UTC exacte de la première image, si le clip vient d'ARX REWIND.</summary>
     public DateTime? StartUtc { get; init; }
+
+    /// <summary>Nom choisi par la personne qui a envoyé ce point de vue.</summary>
+    public string? Player { get; init; }
 }
 
 public sealed class ToolException(string tool, int code, string errors)
@@ -101,24 +104,28 @@ public sealed class FFmpegTool(string folder)
         var format = root.GetProperty("format");
         seconds = Parse(Text(format, "duration"));
         if (codec.Length == 0) throw new InvalidDataException("Aucune image dans ce fichier.");
+        var (start, player) = format.TryGetProperty("tags", out var all) ? Stamp(Text(all, "comment")) : default;
         return new MediaInfo
         {
             Seconds = seconds, Width = width, Height = height, Fps = Math.Clamp(fps, 1, 240), VideoCodec = codec, Audio = [.. tracks],
-            StartUtc = format.TryGetProperty("tags", out var all) ? StartOf(Text(all, "comment")) : null,
+            StartUtc = start, Player = player,
         };
     }
 
-    private static DateTime? StartOf(string comment)
+    private static (DateTime? Start, string? Player) Stamp(string comment)
     {
-        if (!comment.StartsWith('{')) return null;
+        if (!comment.StartsWith('{')) return default;
         try
         {
             using var stamp = JsonDocument.Parse(comment);
-            return stamp.RootElement.TryGetProperty("startUtc", out var start) && start.TryGetDateTime(out var date) ? date.ToUniversalTime() : null;
+            DateTime? date = stamp.RootElement.TryGetProperty("startUtc", out var start) && start.ValueKind == JsonValueKind.String && start.TryGetDateTime(out var read) ? read.ToUniversalTime() : null;
+            // Ce nom vient d'un fichier reçu : il est affiché, jamais interprété, et reste court.
+            string? player = stamp.RootElement.TryGetProperty("player", out var name) && name.ValueKind == JsonValueKind.String ? new string([.. name.GetString()!.Where(c => !char.IsControl(c)).Take(24)]).Trim() : null;
+            return (date, string.IsNullOrEmpty(player) ? null : player);
         }
         catch (JsonException)
         {
-            return null;
+            return default;
         }
     }
 

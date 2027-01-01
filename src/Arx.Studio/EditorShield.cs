@@ -18,17 +18,43 @@ internal sealed partial class EditorPage
 
     internal IReadOnlyList<ZoneChoice> Zones => _zones;
 
-    private EditPart WithMasks(EditPart part) =>
-        part with { Masks = [.. _zones.Where(z => z.Blur == true && z.Path == part.Path).Select(z => new EditMask(z.Zone.Box, z.Zone.Start, z.Zone.End))] };
+    private EditMask[] MasksOf(string path) => [.. _zones.Where(z => z.Blur == true && z.Path == path).Select(z => new EditMask(z.Zone.Box, z.Zone.Start, z.Zone.End))];
+
+    private EditPart WithMasks(EditPart part) => part with { Masks = MasksOf(part.Path) };
 
     /// <summary>Les zones qui tombent dans ce qui sera partagé. Une partie coupée n'intéresse personne.</summary>
-    private List<ZoneChoice> UsedZones => [.. _zones.Where(z => _parts.Any(p => p.Path == z.Path && z.Zone.Start < p.Out && z.Zone.End > p.In))];
+    private List<ZoneChoice> UsedZones
+    {
+        get
+        {
+            var seen = Seen().ToList();
+            return [.. _zones.Where(z => seen.Any(s => s.Path == z.Path && z.Zone.Start < s.To && z.Zone.End > s.From))];
+        }
+    }
 
     private void ShowZones()
     {
-        var part = _parts[_selected];
+        var (width, height) = Project.OutputSize;
+        var shown = new List<ShownZone>();
         // Recadrée, l'image n'a plus les mêmes repères : les contours seraient faux.
-        _shieldView.Show(_shape == FrameShape.Original ? [.. _zones.Where(z => z.Path == part.Path)] : [], SourcePosition, (double)part.Media.Width / part.Media.Height);
+        if (_shape == FrameShape.Original && _zones.Count > 0)
+        {
+            var cells = CellsNow();
+            foreach (var seen in Seen().Where(s => s.Part == _selected))
+            {
+                double at = SourcePosition + seen.Offset;
+                var cell = cells.First(c => c.Camera == seen.Camera);
+                shown.AddRange(_zones.Where(z => z.Path == seen.Path && at >= z.Zone.Start && at <= z.Zone.End).Select(z => new ShownZone(z, ViewCells.Place(z.Zone.Box, seen.Media, cell, width, height))));
+            }
+        }
+        _shieldView.Show(shown, (double)width / height);
+    }
+
+    private IReadOnlyList<ViewCell> CellsNow()
+    {
+        var part = WithAngles(_parts[_selected]);
+        var (width, height) = Project.OutputSize;
+        return ViewCells.Of(part.View, part.Visible, width, height);
     }
 
     private void BuildShield()
@@ -67,8 +93,10 @@ internal sealed partial class EditorPage
 
     private void GoTo(ZoneChoice choice)
     {
-        int index = _parts.FindIndex(p => p.Path == choice.Path && choice.Zone.Start < p.Out && choice.Zone.End > p.In);
-        if (index < 0) return;
+        var places = Seen().Where(s => s.Path == choice.Path && choice.Zone.Start < s.To && choice.Zone.End > s.From).ToList();
+        if (places.Count == 0) return;
+        var place = places.Find(p => p.Part == _selected) is { Path: not null } here ? here : places[0];
+        int index = place.Part;
         var part = _parts[index];
         // Une zone à la main dure tout le clip : inutile de bouger. Les autres débordent un peu de
         // l'information : leur milieu la montre à coup sûr.
@@ -77,7 +105,7 @@ internal sealed partial class EditorPage
             Changed();
             return;
         }
-        double at = (Math.Max(choice.Zone.Start, part.In) + Math.Min(choice.Zone.End, part.Out)) / 2;
+        double at = (Math.Max(choice.Zone.Start, place.From) + Math.Min(choice.Zone.End, place.To)) / 2 - place.Offset;
         SeekTo(StartOf(index) + (at - part.In) / part.Speed);
     }
 
@@ -94,17 +122,21 @@ internal sealed partial class EditorPage
         _window.Toast(_text.DrawHint);
     }
 
-    private void AddZone(Box box)
+    internal void AddZone(Box box)
     {
-        var part = _parts[_selected];
-        _zones.Add(new ZoneChoice(part.Path, new ShieldZone(SecretKind.Manual, "", box, 0, part.Media.Seconds)) { Blur = true });
+        // La zone appartient à la vue sur laquelle elle est tracée, la plus au-dessus d'abord.
+        var (width, height) = Project.OutputSize;
+        double x = (box.X + box.Width / 2) * width, y = (box.Y + box.Height / 2) * height;
+        var cell = CellsNow().Last(c => c.Camera == CellsNow()[0].Camera || (x >= c.X && x <= c.X + c.Width && y >= c.Y && y <= c.Y + c.Height));
+        var seen = Seen().First(s => s.Part == _selected && s.Camera == cell.Camera);
+        _zones.Add(new ZoneChoice(seen.Path, new ShieldZone(SecretKind.Manual, "", ViewCells.Unplace(box, seen.Media, cell, width, height), 0, seen.Media.Seconds)) { Blur = true });
         BuildShield();
         Changed();
     }
 
     internal async void Scan()
     {
-        if (_scanning || _exporting) return;
+        if (_scanning || _exporting || _syncing) return;
         if (_studio.Services.GameRunning)
         {
             _window.Toast(_text.GameFirst);
@@ -123,7 +155,7 @@ internal sealed partial class EditorPage
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var scanner = new ShieldScanner(_studio.Tool);
-            var clips = _parts.GroupBy(p => p.Path).Select(g => (Path: g.Key, g.First().Media, From: g.Min(p => p.In), To: g.Max(p => p.Out))).ToList();
+            var clips = Seen().GroupBy(p => p.Path).Select(g => (Path: g.Key, g.First().Media, From: g.Min(p => p.From), To: g.Max(p => p.To))).ToList();
             double total = clips.Sum(c => c.To - c.From), done = 0;
             var found = new List<ZoneChoice>();
             _window.Progress(_text.Scanning(0));

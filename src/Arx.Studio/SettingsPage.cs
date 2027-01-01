@@ -331,7 +331,18 @@ internal sealed class SettingsPage : UserControl, IDisposable
         return box;
     }
 
+    private Control PlayerName()
+    {
+        var box = new TextBox { Width = 300, Text = Now.PlayerName, MaxLength = 24 };
+        Avalonia.Automation.AutomationProperties.SetName(box, _text.PlayerName);
+        void Save() => Change(x => x with { PlayerName = box.Text });
+        box.LostFocus += (_, _) => Save();
+        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Save(); };
+        return box;
+    }
+
     private Control Sharing() => Section(_text.SecShare,
+        Row(_text.PlayerName, PlayerName(), _text.PlayerNameHint),
         Row(_text.PrivateNames, Names(), _text.PrivateNamesHint),
         Row(_text.ShareSize, Look.Choice(new[] { 10, 25, 50, 100 }.Append(Now.ShareTargetMb).Distinct().Order().Select(m => (m, _text.Megabytes(m))), Now.ShareTargetMb, m => Change(x => x with { ShareTargetMb = m })), _text.ShareHint));
 

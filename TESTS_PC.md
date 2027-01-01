@@ -1,4 +1,4 @@
-# Tests à faire sur un vrai PC · version 0.5.0
+# Tests à faire sur un vrai PC · version 0.6.0
 
 La CI vérifie ce qui peut l'être sur une machine sans carte graphique ni carte son. Le reste demande un vrai PC de jeu : c'est cette liste.
 
@@ -21,6 +21,7 @@ Si un test échoue, note son numéro et continue.
 | Voix : phrases de synthèse, en français et en anglais | **Voix : une vraie personne, un vrai micro, du bruit** |
 | Bouclier : textes dessinés par le test, lus par Windows | **Bouclier : un vrai jeu, sa police, son décor** |
 | Paroles : deux voix de synthèse, retrouvées au bon instant | **Paroles : de vraies voix, des cris, de l'argot** |
+| Multi-POV : deux joueurs simulés, calés à moins de 30 ms | **Multi-POV : une vraie conversation Discord** |
 | | Le son de l'aperçu, le collage dans Discord |
 | RAM de l'agent sous 150 Mo, sans pilote graphique | La même RAM avec un pilote graphique |
 
@@ -130,13 +131,23 @@ Dans **Réglages › Paroles**, clique sur **Télécharger** (488 Mo). Ferme le 
 - [ ] **Sous-titres › Tous** : les mots s'allument en même temps que les voix, dans l'aperçu et dans l'export
 - [ ] Lance un jeu pendant l'écoute : `ArxTexte` disparaît du Gestionnaire des tâches en quelques secondes
 
+## 11. La même action, deux vues
+
+Il faut un ami qui a aussi ARX REWIND. Jouez ensemble en parlant sur Discord, puis appuyez tous les deux sur F8 après la même action.
+
+- [ ] Chez lui : **Éditeur › Points de vue › Envoyer ma vue à un ami**, puis Ctrl+V dans Discord. Le fichier part
+- [ ] Chez toi : **Ajouter la vue d'un ami**. Le message dit ______ (« Calé au son » est le meilleur)
+- [ ] En **Partagé**, un tir ou une explosion arrive en même temps des deux côtés. Sinon, nombre de clics sur **Plus tôt** ou **Plus tard** pour y arriver : ______
+- [ ] **Alterner les caméras** : les changements tombent à des moments logiques
+- [ ] L'export est identique à l'aperçu
+
 Exporte les journaux maintenant, avant de quitter le PC de ton ami.
 
 ---
 
 # Partie B · sur ton PC
 
-## 11. Anti-cheat
+## 12. Anti-cheat
 
 Commence par le jeu ou le compte auquel tu tiens le moins.
 
@@ -144,7 +155,7 @@ Commence par le jeu ou le compte auquel tu tiens le moins.
 - [ ] F8 y fonctionne, l'image du clip n'est pas noire et le son du jeu est là
 - [ ] Même chose avec Easy Anti-Cheat ou BattlEye, si tu en as un
 
-## 12. Impact sur les FPS
+## 13. Impact sur les FPS
 
 Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
@@ -155,27 +166,27 @@ Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
 - [ ] Aucune saccade nouvelle quand tu appuies sur F8
 
-## 13. Affichage
+## 14. Affichage
 
 - [ ] **Plein écran exclusif** : F8 fait un clip avec la bonne image
 - [ ] **Alt+Tab** pendant une partie : au retour, le clip suivant fonctionne
 - [ ] Jeu en **fenêtre** : ni la barre de titre ni le bureau dans le clip
 - [ ] Écran en **HDR** : couleurs ni délavées ni brûlées
 
-## 14. Son, cas particuliers
+## 15. Son, cas particuliers
 
 - [ ] Branche ou débranche le casque en pleine partie : le clip suivant a du son
 - [ ] Lance Discord **après** le jeu : sa piste se remplit en quelques secondes
 - [ ] **Appuyer pour parler** : ta voix n'est là que touche enfoncée, début du mot compris
 - [ ] **Réduction de bruit** : le souffle baisse, ta voix reste naturelle
 
-## 15. Bibliothèque
+## 16. Bibliothèque
 
 - [ ] Passe la souris sur une vignette : le clip défile
 - [ ] Favori, titre et tags sont encore là après avoir fermé la fenêtre
 - [ ] Supprimer envoie bien le fichier à la corbeille
 
-## 16. Longue durée
+## 17. Longue durée
 
 - [ ] Session de 2 h ou plus : F8 marche encore, son toujours calé, RAM stable
 - [ ] Mise en veille avec le jeu ouvert, réveil, 1 minute de jeu, F8 : clip correct
