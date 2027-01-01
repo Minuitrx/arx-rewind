@@ -218,6 +218,10 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
             Quit(agent);
         }
         Check("Voix : rien ne reste après l'agent", Listeners().Length == 0);
+        var memory = System.Text.RegularExpressions.Regex.Matches(ReadLog(), @"RAM privée (\d+) Mo, réservée (\d+) Mo").Select(m => (Used: int.Parse(m.Groups[1].Value), Reserved: int.Parse(m.Groups[2].Value))).ToList();
+        int used = memory.Count == 0 ? 0 : memory.Max(m => m.Used), reserved = memory.Count == 0 ? 0 : memory.Max(m => m.Reserved);
+        Console.WriteLine($"      ArxVoix après une phrase : au plus {used} Mo de RAM privée, {reserved} Mo réservés");
+        Check("Voix : mémoire contenue pendant l'analyse", used is > 0 and < 250 && reserved < 350);
         Check("Aucune erreur dans le journal après la voix", !ReadLog().Contains(" ERREUR "));
         settings.Update(s => s with { VoiceEnabled = false });
     }

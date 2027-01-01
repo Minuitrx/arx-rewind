@@ -6,6 +6,7 @@ using Arx.Core.Util;
 using Arx.Core.Voice;
 using Arx.Windows;
 using Arx.Windows.Audio;
+using Arx.Windows.Diagnostics;
 using Arx.Windows.Shell;
 using TerraFX.Interop.Windows;
 using Win32 = TerraFX.Interop.Windows.Windows;
@@ -19,6 +20,8 @@ internal static class Program
     private static int Main(string[] args)
     {
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        // Sa bibliothèque de calcul réserve sinon 128 Mo par cœur. Un seul fil suffit, et laisse les autres au jeu.
+        Environment.SetEnvironmentVariable("OPENBLAS_NUM_THREADS", "1");
         var settings = new SettingsStore(AppPaths.Settings).Current;
         bool french = settings.VoiceIsFrench(WindowsIntegration.SystemIsFrench);
         switch (args.FirstOrDefault())
@@ -131,8 +134,9 @@ internal static class Program
         }
         foreach (float[] block in samples.Concat(new float[rate]).Chunk(rate / 25)) Take(listener.Feed(block));
         Take(listener.Finish());
-        using var self = Process.GetCurrentProcess();
-        Log.Info("voix", $"Fichier traité : {found} commande(s), {self.PrivateMemorySize64 / 1048576} Mo.");
+        using var meter = new ProcessMeter((uint)Environment.ProcessId, withGpu: false);
+        var use = meter.Read();
+        Log.Info("voix", $"Fichier traité : {found} commande(s), RAM privée {use.PrivateWorkingSetMb:0} Mo, réservée {use.CommittedMb:0} Mo.");
         return found > 0 ? 0 : 3;
     }
 }

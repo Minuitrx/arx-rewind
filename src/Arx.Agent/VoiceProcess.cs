@@ -41,7 +41,9 @@ internal sealed class VoiceProcess : IDisposable
         if (_failures >= MaxFailures) return false;
         try
         {
-            _process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ArxVoix.exe"), ["--agent", Environment.ProcessId.ToString()]) { UseShellExecute = false });
+            var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ArxVoix.exe"), ["--agent", Environment.ProcessId.ToString()]) { UseShellExecute = false };
+            start.Environment["OPENBLAS_NUM_THREADS"] = "1";
+            _process = Process.Start(start);
             // Le jeu passe avant.
             if (_process is not null) _process.PriorityClass = ProcessPriorityClass.BelowNormal;
         }
