@@ -110,6 +110,15 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 - **Filtres LGPL uniquement** : `eq` et d'autres filtres GPL sont absents du build choisi. Le texte est dessiné par l'interface puis superposé : même police et même rendu dans l'aperçu et l'export.
 - **Purge** : jamais un favori, un montage, une capture, un clip de moins d'une heure, ni un fichier qu'ARX REWIND n'a pas créé. Si la liste des favoris est illisible, rien n'est supprimé.
 
+## Le bouclier de partage
+
+- **Lecture du texte** : `Windows.Media.Ocr`, intégré à Windows. Hors ligne, rien à télécharger, rien à ajouter à l'installateur. Il lui faut au moins une langue installée avec sa reconnaissance de texte.
+- **Deux images par seconde**, agrandies à 1600 pixels de large au minimum. Une zone commence une demi-seconde avant la première lecture et finit une demi-seconde après la dernière. Une lecture ratée pendant moins de 5 s ne la coupe pas.
+- **Erreurs de lecture prévues** : « © » pour « @ », virgule pour point, « 1 » pour « i ». Mieux vaut proposer une zone de trop qu'en rater une.
+- **Cacher** : la zone est réduite à quelques points puis ré-étirée. C'est plus destructeur qu'un flou, qui peut parfois être défait.
+- **Rien n'est décidé à ta place** : l'export s'arrête tant qu'une zone trouvée n'a pas de réponse.
+- **Jamais pendant une partie** : l'interface demande à l'agent si un jeu tourne avant de commencer.
+
 ## Mesures réelles
 
 Relevées par `ArxMesure.exe` pendant le scénario de la CI : application installée, jeu de test en 960×540, 60 images/s, quatre pistes de son, buffer de 15 s sur disque, 30 s de mesure.

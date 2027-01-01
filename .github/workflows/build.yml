@@ -99,6 +99,7 @@ jobs:
             $image.Dispose()
           }
           $sheet.Save("$pwd/artifacts/images/planche.png")
+          Get-Content artifacts/images/bouclier.txt -ErrorAction SilentlyContinue
           "IMAGE planche"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/artifacts/images/planche.png"))
       - name: Images à relire
         if: always()

@@ -52,6 +52,12 @@ Les clips sont dans **Vidéos › ARX REWIND**, un dossier par jeu.
 
 **Exporter** garde le montage dans ta bibliothèque. Une simple coupe ne perd aucune qualité. Un texte, un ralenti ou un format 9:16 demande un ré-encodage.
 
+### Cacher tes infos privées
+
+Dans l'éditeur, section **Infos privées** : **Chercher dans l'image**. ARX REWIND repère les e-mails, les adresses IP, les notifications Discord de Windows et les pseudos de ta liste (**Réglages › Partage**). Tu choisis **Flouter** ou **Laisser** pour chaque zone. **Tracer une zone** cache tout le reste.
+
+Tout se passe sur ton PC. La recherche peut rater quelque chose : **regarde le clip avant de l'envoyer**.
+
 ### Le son
 
 Le jeu, ton micro et Discord ont chacun leur piste. Tu peux donc couper ta voix après coup. Tout se règle dans **Réglages › Son**.
