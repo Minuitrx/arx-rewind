@@ -152,6 +152,41 @@ public sealed class FFmpegTool(string folder)
         File.Move(temporary, target, overwrite: true);
     }
 
+    /// <summary>Durée d'un fichier de son. Une image de pochette ne gêne pas.</summary>
+    public async Task<double> SoundSecondsAsync(string path, CancellationToken cancel = default)
+    {
+        string text = await RunAsync("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type:format=duration", "-of", "default=noprint_wrappers=1", path], cancel: cancel);
+        string[] lines = text.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+        if (!lines.Contains("codec_type=audio")) throw new InvalidDataException("Aucun son dans ce fichier.");
+        return lines.Where(l => l.StartsWith("duration=", StringComparison.Ordinal)).Select(l => Parse(l[9..])).FirstOrDefault();
+    }
+
+    /// <summary>Volume moyen d'une piste par tranche de temps. Le son défile sans être gardé en mémoire.</summary>
+    public async Task<float[]> LevelsAsync(string clip, int track, double step, CancellationToken cancel = default)
+    {
+        const int rate = 8000;
+        using var process = Process.Start(Command("ffmpeg", ["-v", "error", "-i", clip, "-map", $"0:a:{track}", "-ac", "1", "-af", $"aresample={rate}:async=1:first_pts=0", "-f", "s16le", "pipe:1"]))!;
+        process.StandardInput.Close();
+        _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        var levels = new List<float>();
+        var block = new byte[(int)(rate * step) * 2];
+        try
+        {
+            while (await process.StandardOutput.BaseStream.ReadAtLeastAsync(block, block.Length, throwOnEndOfStream: false, cancel) is var read && read >= 2)
+            {
+                double sum = 0;
+                for (int i = 0; i + 1 < read; i += 2) { double v = BitConverter.ToInt16(block, i) / 32768.0; sum += v * v; }
+                levels.Add((float)Math.Sqrt(sum / (read / 2)));
+                if (read < block.Length) break;
+            }
+        }
+        finally
+        {
+            if (!process.HasExited) process.Kill();
+        }
+        return [.. levels];
+    }
+
     /// <summary>Forme d'onde d'une piste : la plus forte valeur de chaque tranche, entre 0 et 1.</summary>
     public async Task<float[]> WaveformAsync(string clip, int track, int points, double seconds, CancellationToken cancel = default)
     {

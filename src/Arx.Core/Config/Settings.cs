@@ -92,6 +92,12 @@ public sealed record Settings
     /// <summary>Pseudos et noms que le bouclier de partage doit chercher dans l'image.</summary>
     public string[] PrivateNames { get; init; } = [];
 
+    /// <summary>Dernière musique choisie pour un best-of.</summary>
+    public string? BestOfMusic { get; init; }
+
+    /// <summary>Dernière session dont le best-of a été proposé puis ouvert ou refusé.</summary>
+    public DateTime? BestOfSeen { get; init; }
+
     /// <summary>Nom montré à tes amis quand tu leur envoies ta vue d'une action.</summary>
     public string? PlayerName { get; init; }
 

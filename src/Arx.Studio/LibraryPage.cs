@@ -1,5 +1,6 @@
 using Arx.Core.Clips;
 using Arx.Core.Editing;
+using Arx.Core.BestOf;
 using Arx.Core.Library;
 using Arx.Core.Speech;
 using Arx.Core.Util;
@@ -37,6 +38,8 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     private string _filter = "";
     private int _columns = 4;
     private readonly Dictionary<string, SpokenMatch> _spoken = [];
+    private readonly ContentControl _proposal = new() { IsVisible = false };
+    private readonly Button _bestOf;
 
     public LibraryPage(MainWindow window)
     {
@@ -49,14 +52,19 @@ internal sealed class LibraryPage : DockPanel, IDisposable
         _search.TextChanged += (_, _) => Build();
 
         var head = new DockPanel { Margin = new Thickness(Side, 18, Side, 14) };
-        SetDock(_search, Dock.Right);
-        head.Children.Add(_search);
+        _bestOf = Look.Button(text.BestOf, () => { if (Session.Last(_files) is { } session) BestOfSheet.Show(_window, session); }, "raised", text.BestOfHint);
+        var actions = Look.Row(10, _bestOf, _search);
+        SetDock(actions, Dock.Right);
+        head.Children.Add(actions);
         var title = Look.Text(text.Clips, 26, weight: FontWeight.SemiBold);
         title.LetterSpacing = -0.5;
         _summary.Margin = new Thickness(0, 7, 0, 0);
         head.Children.Add(Look.Row(14, title, _summary));
         SetDock(head, Dock.Top);
         Children.Add(head);
+        _proposal.Margin = new Thickness(Side, 0, Side, 12);
+        SetDock(_proposal, Dock.Top);
+        Children.Add(_proposal);
         _filters.Margin = new Thickness(Side - 6, 0, Side, 8);
         SetDock(_filters, Dock.Top);
         Children.Add(_filters);
@@ -109,8 +117,27 @@ internal sealed class LibraryPage : DockPanel, IDisposable
         if (_files.Count > 0) _studio.Speech.Transcripts.Keep(_files.Select(f => f.Key));
         _studio.Speech.Queue(_files);
         Summarize();
+        Propose();
         BuildFilters();
         Build();
+    }
+
+    /// <summary>Fin de session : un best-of est proposé une fois, sur une seule ligne. Rien n'est calculé avant le clic.</summary>
+    private void Propose()
+    {
+        var session = Session.Last(_files);
+        _bestOf.IsVisible = session is not null;
+        _proposal.IsVisible = session is { Clips.Count: >= 3 } && !_studio.Services.GameRunning && _studio.Current.BestOfSeen is var seen && (seen is null || session.End > seen);
+        if (!_proposal.IsVisible) return;
+        var text = _studio.Text;
+        var line = new DockPanel();
+        var answer = Look.Row(4, Look.Button(text.NotNow, () => { _studio.Change(s => s with { BestOfSeen = session!.End }); _proposal.IsVisible = false; }), Look.Button(text.SeeBestOf, () => BestOfSheet.Show(_window, session!), "raised"));
+        SetDock(answer, Dock.Right);
+        line.Children.Add(answer);
+        var words = Look.Text(text.SessionReady(session!.Clips.Count), 13);
+        words.VerticalAlignment = VerticalAlignment.Center;
+        line.Children.Add(Look.Row(12, new OrbitMark { Width = 20, Height = 20 }, words));
+        _proposal.Content = new Border { Child = line, Padding = new Thickness(0, 9), BorderBrush = Look.Line, BorderThickness = new Thickness(0, 1) };
     }
 
     private void Summarize()

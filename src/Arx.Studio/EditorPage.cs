@@ -23,6 +23,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
     private readonly Studio _studio;
     private readonly UiText _text;
     private readonly ClipFile _file;
+    private readonly string? _title;
     private readonly List<EditPart> _parts;
     private readonly Dictionary<AudioRole, double> _volumes = [];
     private readonly PreviewPlayer _player;
@@ -46,12 +47,13 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
     private bool _exporting;
     private int _load;
 
-    public EditorPage(MainWindow window, ClipFile file, MediaInfo media, double at = 0)
+    public EditorPage(MainWindow window, ClipFile file, MediaInfo media, double at = 0, string? title = null)
     {
         _window = window;
         _studio = window.Studio;
         _text = _studio.Text;
         _file = file;
+        _title = title;
         _parts = [new EditPart { Path = file.Path, Media = media, In = 0, Out = media.Seconds }];
         _thumbnails = new Thumbnails(_studio.Tool, AppPaths.Thumbnails);
         _player = new PreviewPlayer(_studio.Tool, _studio.Services.OpenAudio);
@@ -84,7 +86,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
 
     internal EditProject Project => new()
     {
-        Parts = [.. _parts.Select(WithMasks).Select(WithWords).Select(WithAngles)], Volumes = new Dictionary<AudioRole, double>(_volumes), Shape = _shape, Fill = _fill, CropX = _cropX, SubtitleFolder = _subtitleFolder,
+        Parts = [.. _parts.Select(WithMasks).Select(WithWords).Select(WithAngles)], Volumes = new Dictionary<AudioRole, double>(_volumes), Shape = _shape, Fill = _fill, CropX = _cropX, SubtitleFolder = _subtitleFolder, Music = _music,
         Overlays = _overlay is null ? [] : [new EditOverlay(_overlay, 0, _parts.Sum(p => p.Seconds) + 1)],
     };
 
@@ -96,7 +98,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
     {
         var notes = _studio.Library.Get(_file.Key);
         var back = Look.Button(Look.Row(8, Look.Icon(Icons.Back, 13), Look.Text(_text.Back)), _window.ShowLibrary);
-        var name = Look.Text(notes.Title ?? _file.Game, 15, weight: FontWeight.SemiBold);
+        var name = Look.Text(_title ?? notes.Title ?? _file.Game, 15, weight: FontWeight.SemiBold);
         var date = Look.Text($"{_text.Day(_file.Date, DateTime.Now)}, {_file.Date:HH:mm}", 13, Look.Quiet);
         var actions = Look.Row(8, _mode,
             Look.Button(Look.Text(_text.CopyForDiscord(_studio.Current.ShareTargetMb)), Share, "raised"),
@@ -131,7 +133,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
         var caption = new TextBox { PlaceholderText = _text.TextHint, MaxLength = 80 };
         caption.TextChanged += (_, _) => { _caption = caption.Text ?? ""; RenderCaption(); Changed(); };
         var content = Look.Column(22,
-            Section(_text.Speed, _speedHost), Section(_text.Volume, _soundHost), Section(_text.Framing, _framingHost), Section(_text.Pov, _povHost),
+            Section(_text.Speed, _speedHost), Section(_text.Volume, _soundHost), Section(_text.Framing, _framingHost), Section(_text.Pov, _povHost), Section(_text.Music, _musicHost),
             Section(_text.TextLabel, Look.Column(6, caption, Look.Wrapped(_text.TextWhen))), Section(_text.Subtitles, _subtitleHost), Section(_text.Shield, _shieldHost));
         content.Margin = new Thickness(20, 8, 24, 24);
         return new Border { Width = 288, Child = new ScrollViewer { Content = content }, BorderBrush = Look.Line, BorderThickness = new Thickness(1, 0, 0, 0) };
@@ -152,6 +154,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
         });
         BuildSound();
         BuildFraming();
+        BuildMusic();
         UpdateLabels();
     }
 

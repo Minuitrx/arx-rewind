@@ -68,7 +68,15 @@ public static class FilterGraph
         string afterJoin = project.Overlays.Count > 0 && video ? "joined" : last;
         graph.Append($"{joined}concat=n={count}:v={(video ? 1 : 0)}:a={(audio ? 1 : 0)}");
         if (video) graph.Append($"[{afterJoin}]");
-        if (audio) graph.Append("[audio]");
+        if (audio) graph.Append(project.Music is null ? "[audio]" : "[clips]");
+        if (audio && project.Music is { } music)
+        {
+            // La musique s'éteint avec le montage, au lieu d'être coupée net.
+            double left = project.Seconds - from, fade = Math.Min(1.5, project.Seconds / 4);
+            inputs.AddRange(["-ss", FFmpegTool.Number(music.Start + from), "-t", FFmpegTool.Number(left), "-i", music.Path]);
+            graph.Append($";[{input++}:a:0]asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo:sample_fmts=fltp,volume={FFmpegTool.Number(music.Volume)},afade=t=out:st={FFmpegTool.Number(Math.Max(0, left - fade))}:d={FFmpegTool.Number(Math.Min(fade, left))}[music]");
+            graph.Append(";[clips][music]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95:level=0[audio]");
+        }
 
         if (video)
         {

@@ -383,6 +383,54 @@ public class ScreenTests
         Directory.Delete(folder, true);
     });
 
+    [Fact]
+    public Task Un_best_of_est_propose_puis_se_modifie() => Stage.Run(async () =>
+    {
+        string music = Path.Combine(Directory.CreateTempSubdirectory("arx-musique-").FullName, "Nuit blanche.m4a");
+        // 120 temps par minute, le premier à 0,3 s, un sur quatre plus fort.
+        await Stage.Tool.RunAsync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i",
+            "aevalsrc='if(gte(t,0.3),(0.35+0.35*lt(mod(t-0.3,2),0.5))*sin(2*PI*60*mod(t-0.3,0.5))*exp(-12*mod(t-0.3,0.5))+0.1*(random(0)-0.5)*exp(-60*mod(t-0.3,0.25)),0)':s=48000:d=70", "-c:a", "aac", music]);
+        var studio = Stage.NewStudio();
+        var window = Stage.Open(studio);
+        await Stage.Settle(600);
+        await Stage.Picture(window, "bestof-proposition");
+        Assert.Contains(Stage.All<TextBlock>(window), t => t.Text?.StartsWith("3 clips pendant") == true);
+        Stage.Click(window, "Préparer");
+        await Stage.Settle(400);
+        await Stage.Picture(window, "bestof-choix");
+        window.CloseSheet();
+
+        var session = Arx.Core.BestOf.Session.Last(ClipFile.Scan(Stage.Clips))!;
+        Assert.Equal(3, session.Clips.Count);
+        ((PortableServices)studio.Services).GameRunning = true;
+        await BestOfSheet.MakeAsync(window, session, music, 20);
+        Assert.IsType<LibraryPage>(window.Page);
+        ((PortableServices)studio.Services).GameRunning = false;
+        await BestOfSheet.MakeAsync(window, session, music, 20);
+        await Stage.Until(() => window.Page is EditorPage);
+        var page = (EditorPage)window.Page!;
+        await Stage.Until(() => Stage.All<Image>(page).First().Source is not null);
+        await Stage.Settle(1200);
+        await Stage.Picture(window, "bestof-montage");
+        var made = page.Project;
+        Assert.Equal(3, made.Parts.Count);
+        double Off(double time) => Math.Abs((time - 0.3) / 0.5 - Math.Round((time - 0.3) / 0.5)) * 0.5;
+        double at = made.Music!.Start;
+        foreach (var part in made.Parts) { Assert.InRange(Off(at), 0, 0.03); at += part.Seconds; }
+
+        // Modifié à la main, le montage se recale d'un clic.
+        page.Trim(made.Parts[0].In, made.Parts[0].Out - 0.3);
+        Assert.True(Off(made.Music.Start + page.Project.Parts[0].Seconds) > 0.1);
+        page.SnapCuts();
+        Assert.InRange(Off(made.Music.Start + page.Project.Parts[0].Seconds), 0, 0.03);
+
+        // Déjà proposé : on ne redemande pas.
+        window.ShowLibrary();
+        await Stage.Settle(400);
+        Assert.DoesNotContain(Stage.All<TextBlock>(window), t => t.IsEffectivelyVisible && t.Text?.StartsWith("3 clips pendant") == true);
+        window.Close();
+    });
+
     /// <summary>Lit toujours la même adresse au même endroit, et une notification pendant quelques images.</summary>
     private sealed class FixedReader : ITextReader
     {

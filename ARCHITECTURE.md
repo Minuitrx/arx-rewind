@@ -124,6 +124,12 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 - **Son** : toujours celui du clip principal.
 - Les fichiers reçus sont lus par FFmpeg, jamais exécutés. Le pseudo qu'ils contiennent est raccourci et seulement affiché.
 
+## Le best-of automatique
+
+- **Le son seulement** : chaque piste est lue au fil de l'eau, sans être gardée en mémoire. Un volume tous les quarts de seconde suffit.
+- **Le résultat est un montage ordinaire** : morceaux, plus une musique. Il n'y a pas de format à part.
+- **Rythme** : calculé ici, sans bibliothèque. Méthode et limites : [docs/BEST-OF.md](docs/BEST-OF.md).
+
 ## Le bouclier de partage
 
 - **Lecture du texte** : `Windows.Media.Ocr`, intégré à Windows. Hors ligne, rien à télécharger, rien à ajouter à l'installateur. Il lui faut au moins une langue installée avec sa reconnaissance de texte.

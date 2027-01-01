@@ -69,6 +69,13 @@ public static class PovDirector
             foreach (float v in sound.Slice(i * size, size)) sum += v * v;
             levels[i] = (float)Math.Sqrt(sum / size);
         }
+        return Spread(levels);
+    }
+
+    /// <summary>Ramène des volumes entre 0 (calme habituel) et 1 (moments les plus forts).</summary>
+    public static float[] Spread(float[] levels)
+    {
+        int steps = levels.Length;
         if (steps == 0) return levels;
         float[] sorted = [.. levels.Order()];
         float quiet = sorted[steps / 5], loud = Math.Max(sorted[(int)(steps * 0.97)], 0.004f);

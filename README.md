@@ -66,6 +66,10 @@ Dans l'éditeur, **Points de vue › Ajouter la vue d'un ami** : choisis son cli
 
 Pour donner ta vue à un ami : **Envoyer ma vue à un ami**, puis Ctrl+V dans Discord.
 
+### Faire un best-of de ta soirée
+
+Après au moins 3 clips, la bibliothèque le propose. Choisis une durée et une musique de ton PC, puis retouche ce que tu veux dans l'éditeur.
+
 ### Cacher tes infos privées
 
 Dans l'éditeur, section **Infos privées** : **Chercher dans l'image**. ARX REWIND repère les e-mails, les adresses IP, les notifications Discord de Windows et les pseudos de ta liste (**Réglages › Partage**). Tu choisis **Flouter** ou **Laisser** pour chaque zone. **Tracer une zone** cache tout le reste.

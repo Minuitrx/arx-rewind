@@ -2,6 +2,7 @@ using Arx.Core.Editing;
 using Arx.Core.Library;
 using Arx.Core.Util;
 using Avalonia;
+using Avalonia.Platform.Storage;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
@@ -219,6 +220,22 @@ internal sealed class MainWindow : Window
             library.FocusSearch();
             e.Handled = true;
         }
+    }
+
+    public void OpenBestOf(ClipFile file, Arx.Core.BestOf.BestOfReader.Result result, string? music, double musicSeconds)
+    {
+        var page = new EditorPage(this, file, result.Plan.Shots[0].Moment.Clip.Media, title: _studio.Text.BestOf);
+        Navigate(page, -1);
+        page.Load(result, music, musicSeconds);
+    }
+
+    public async Task<string?> PickMusicAsync()
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = _studio.Text.ChooseMusic, FileTypeFilter = [new FilePickerFileType(_studio.Text.Music) { Patterns = ["*.mp3", "*.m4a", "*.aac", "*.wav", "*.flac", "*.ogg", "*.opus"] }],
+        });
+        return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
     }
 
     // Partage

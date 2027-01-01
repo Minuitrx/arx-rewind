@@ -49,6 +49,9 @@ public sealed record EditPart
 /// <summary>Image transparente posée sur la vidéo, de la taille de la sortie. Sert aux textes.</summary>
 public sealed record EditOverlay(string Path, double Start, double End);
 
+/// <param name="Start">Instant de la musique entendu au début du montage.</param>
+public sealed record EditMusic(string Path, double Start, double Volume);
+
 /// <summary>Un montage complet. L'aperçu et l'export utilisent exactement la même description.</summary>
 public sealed record EditProject
 {
@@ -62,6 +65,8 @@ public sealed record EditProject
     /// <summary>Position du cadre dans l'image, de 0 (gauche) à 1 (droite).</summary>
     public double CropX { get; init; } = 0.5;
     public IReadOnlyList<EditOverlay> Overlays { get; init; } = [];
+
+    public EditMusic? Music { get; init; }
 
     /// <summary>Dossier de travail des sous-titres. Il contient leur police, et reçoit le script.</summary>
     public string? SubtitleFolder { get; init; }
@@ -95,7 +100,7 @@ public sealed record EditProject
     {
         get
         {
-            if (Parts.Count != 1 || Shape != FrameShape.Original || Overlays.Count > 0 || HasSubtitles || Parts[0].Speed != 1 || Parts[0].Visible is not [0] || Parts[0].ActiveMasks.Any()) return false;
+            if (Parts.Count != 1 || Music is not null || Shape != FrameShape.Original || Overlays.Count > 0 || HasSubtitles || Parts[0].Speed != 1 || Parts[0].Visible is not [0] || Parts[0].ActiveMasks.Any()) return false;
             return Volumes.All(v => Math.Abs(v.Value - 1) < 0.001 || Parts[0].Media.Audio.All(t => t.Role != v.Key));
         }
     }

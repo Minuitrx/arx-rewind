@@ -181,6 +181,29 @@ internal sealed class UiText(bool french)
     public string PlayerName => T("Ton pseudo", "Your name");
     public string PlayerNameHint => T("Écrit dans les clips que tu envoies à tes amis depuis Points de vue.", "Written in the clips you send to friends from Points of view.");
 
+    // Musique et best-of
+    public string Music => T("Musique", "Music");
+    public string AddMusic => T("Ajouter une musique", "Add music");
+    public string ChooseMusic => T("Choisir une musique", "Choose music");
+    public string NoMusic => T("Sans musique", "No music");
+    public string MusicStart => T("Début", "Start");
+    public string MusicUnreadable => T("Cette musique n'a pas pu être lue.", "This music could not be read.");
+    public string MusicNote => T("Un fichier de ton PC. Les coupes tombent sur ses temps. Une musique protégée peut faire retirer la vidéo en ligne.", "A file from your PC. Cuts land on its beats. Copyrighted music can get the video taken down online.");
+    public string SnapCuts => T("Caler les coupes sur le rythme", "Snap cuts to the beat");
+    public string SnapCutsHint => T("Déplace la fin de chaque morceau sur le temps le plus proche", "Moves the end of each part to the nearest beat");
+    public string NoRhythm => T("Rythme introuvable dans cette musique. Les plans ont une durée fixe.", "No beat found in this music. Shots have a fixed length.");
+    public string BestOf => "Best-of";
+    public string BestOfHint => T("Un montage de ta dernière session", "A montage of your last session");
+    public string SessionReady(int clips) => T($"{clips} clips pendant ta dernière session. On en fait un best-of ?", $"{clips} clips in your last session. Make a best-of?");
+    public string SeeBestOf => T("Préparer", "Prepare");
+    public string NotNow => T("Non merci", "No thanks");
+    public string SessionDetail(int clips, string day, DateTime from, DateTime to) => T($"{day}, de {from:HH:mm} à {to:HH:mm} : {clips} {(clips == 1 ? "clip" : "clips")}. Les moments forts sont choisis au son et avec tes repères.", $"{day}, {from:HH:mm} to {to:HH:mm}: {clips} {(clips == 1 ? "clip" : "clips")}. Highlights are picked from the sound and your markers.");
+    public string Length => T("Durée", "Length");
+    public string CreateBestOf => T("Créer", "Create");
+    public string MakingBestOf(int percent) => T($"Écoute des clips… {percent} %", $"Listening to clips… {percent}%");
+    public string NothingForBestOf => T("Ces clips sont trop courts pour un best-of.", "These clips are too short for a best-of.");
+    public string BestOfReady(int shots) => shots == 1 ? T("1 plan. Tout reste modifiable.", "1 shot. Everything can be changed.") : T($"{shots} plans. Tout reste modifiable.", $"{shots} shots. Everything can be changed.");
+
     // Accueil
     public string Continue => T("Continuer", "Continue");
     public string WelcomeDone => T("C'est parti", "Let's go");

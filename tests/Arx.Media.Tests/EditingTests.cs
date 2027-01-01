@@ -148,6 +148,30 @@ public class EditingTests(SampleClip clip) : IClassFixture<SampleClip>
     }
 
     [Fact]
+    public async Task La_musique_accompagne_le_montage_puis_s_eteint()
+    {
+        // 700 Hz jusqu'à 20 s, 1900 Hz ensuite : le départ choisi se vérifie à l'oreille du test.
+        string music = Path.Combine(clip.Folder, "l'été.m4a");
+        Bench.Run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "aevalsrc='0.3*sin(2*PI*if(lt(t,20),700,1900)*t)':s=48000:d=60", "-c:a", "aac", music);
+        Assert.InRange(await clip.Tool.SoundSecondsAsync(music), 59.9, 60.2);
+        var project = new EditProject { Parts = [clip.Part(1, 5), clip.Part(6, 10)], Music = new EditMusic(music, 25, 0.5) };
+        Assert.False((project with { Parts = [clip.Part(1, 5)] }).CanCopy);
+        var result = await _exporter.RunAsync(project, Target(), new ExportSettings());
+        var media = await clip.Tool.ProbeAsync(result.Path);
+        Assert.InRange(media.Seconds, 7.9, 8.15);
+        Assert.InRange(clip.Level(result.Path, 0, 1900), 0.1, 0.2);
+        Assert.InRange(clip.Level(result.Path, 0, 700), 0, 0.01);
+        Assert.True(clip.Level(result.Path, 0, 300) > 0.1); // le son du clip reste là
+        // Coupé, le clip laisse la musique seule : on voit alors son fondu.
+        var silent = await _exporter.RunAsync(project with { Volumes = new Dictionary<AudioRole, double> { [AudioRole.Mix] = 0, [AudioRole.Game] = 0, [AudioRole.Microphone] = 0, [AudioRole.Chat] = 0 } }, Target(), new ExportSettings());
+        float[] levels = await clip.Tool.LevelsAsync(silent.Path, 0, 0.25);
+        Assert.True(levels[28] < levels[16] * 0.75 && levels[30] < levels[16] * 0.45, string.Join(' ', levels.Select(l => l.ToString("0.000"))));
+        // La lecture reprise au milieu entend la même musique, au même instant.
+        var late = FilterGraph.Build(project, 640, 360, 30, video: false, audio: true, from: 5);
+        Assert.Equal(["-ss", "30", "-t", "3", "-i", music], late.Inputs.TakeLast(6));
+    }
+
+    [Fact]
     public async Task Une_simple_coupe_recopie_les_images_et_reste_exacte()
     {
         var project = new EditProject { Parts = [clip.Part(3.5, 7.25)] };

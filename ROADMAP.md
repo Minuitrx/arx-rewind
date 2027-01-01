@@ -1,6 +1,6 @@
 # Feuille de route
 
-Les jalons 1 à 7 et le bouclier de partage ont été enchaînés sans essai sur un vrai PC de jeu : cet essai reste à faire ([TESTS_PC.md](TESTS_PC.md)).
+Les jalons 1 à 9 ont été enchaînés sans essai sur un vrai PC de jeu : cet essai reste à faire ([TESTS_PC.md](TESTS_PC.md)).
 
 Légende : ✅ écrit et vérifié en CI · 🖥️ à confirmer sur PC · ⏳ pas commencé
 
@@ -13,7 +13,7 @@ Légende : ✅ écrit et vérifié en CI · 🖥️ à confirmer sur PC · ⏳ p
 | **5. Finitions** | Interface complète FR/EN, animations, premier lancement guidé, clavier et lecteurs d'écran | 🖥️ |
 | **6. Multi-POV** | Synchronisation par horodatage puis analyse audio, écran partagé, changement de caméra, échange par fichiers | 🖥️ Mesures et limites dans [docs/MULTI-POV.md](docs/MULTI-POV.md) |
 | **7. Recherche par la parole** | Transcription hors ligne après la partie, recherche au mot près, sous-titres animés | 🖥️ Mesures et choix dans [docs/PAROLES.md](docs/PAROLES.md) |
-| **8. Best-of auto** | Montage proposé en fin de session, calé sur une musique importée, entièrement modifiable | ⏳ |
+| **8. Best-of auto** | Montage proposé en fin de session, calé sur une musique importée, entièrement modifiable | 🖥️ Méthode et limites dans [docs/BEST-OF.md](docs/BEST-OF.md) |
 | **9. Bouclier de partage** | OCR avant export (e-mails, IP, notifications, pseudos), floutage validé zone par zone | 🖥️ Fait avant le jalon 6 : c'est la fonction la plus nouvelle |
 | **10. Télémétrie** | FPS et frametime via ETW / PresentMon, graphe sur la timeline | ⏳ |
 
