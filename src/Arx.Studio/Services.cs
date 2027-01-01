@@ -45,6 +45,13 @@ internal interface ISystemServices
     /// <summary>Lecture du texte dans une image. Nul si Windows ne sait pas le faire.</summary>
     ITextReader? OpenTextReader();
 
+    /// <summary>Le programme de transcription.</summary>
+    ISpeechEngine OpenSpeech(string model, string ffmpeg) => new SpeechProcess(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "ArxTexte.exe" : "ArxTexte"), model, ffmpeg);
+
+    /// <summary>Pour les tests : vrai ou faux remplace la présence du modèle sur le disque.</summary>
+    bool? SpeechReady => null;
+    double SpeechPollSeconds => 3;
+
     /// <summary>Mots que le moteur vocal ne connaît pas. Nul si la vérification est impossible.</summary>
     Task<string[]?> UnknownVoiceWordsAsync(string[] words);
 }
@@ -66,6 +73,10 @@ internal sealed class PortableServices(bool french = true) : ISystemServices
     public bool GameRunning { get; set; }
     public ITextReader? Reader { get; set; }
     public ITextReader? OpenTextReader() => Reader;
+    public Func<ISpeechEngine>? Speech { get; set; }
+    public ISpeechEngine OpenSpeech(string model, string ffmpeg) => Speech?.Invoke() ?? throw new InvalidOperationException("Aucun moteur.");
+    public bool? SpeechReady => Speech is not null;
+    public double SpeechPollSeconds => 0.05;
     public Task<string[]?> UnknownVoiceWordsAsync(string[] words) => Task.FromResult<string[]?>([.. words.Where(w => w.Contains("xyz"))]);
 }
 
@@ -94,6 +105,7 @@ internal sealed class Studio(SettingsStore settings, LibraryStore library, FFmpe
     public LibraryStore Library { get; } = library;
     public FFmpegTool Tool { get; } = tool;
     public ISystemServices Services { get; } = services;
+    public SpeechService Speech { get; } = new(services, tool);
     public Settings Current => Settings.Current;
     public string Version { get; } = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Studio).Assembly)?.InformationalVersion.Split('+')[0] ?? "";
     public UiText Text => new(Current.Language == UiLanguage.French || (Current.Language == UiLanguage.Auto && Services.SystemIsFrench));

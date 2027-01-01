@@ -1,6 +1,8 @@
 using Arx.Core.Config;
 using Arx.Core.Library;
+using Arx.Core.Replay;
 using Arx.Core.Shield;
+using Arx.Core.Speech;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -215,6 +217,89 @@ public class ScreenTests
         Assert.Single(page.Project.Overlays);
         Assert.Equal((608, 1080).Item1 * 1.0 / 1080, page.Project.OutputSize.Width * 1.0 / page.Project.OutputSize.Height, 2);
         window.Close();
+    });
+
+    /// <summary>« Entend » toujours la même scène dans Counter-Strike, rien ailleurs.</summary>
+    private sealed class FixedSpeech(List<string> read, Func<Task> wait) : ISpeechEngine
+    {
+        public async Task<SpeechAnswer> ReadAsync(string path, CancellationToken cancel)
+        {
+            await wait().WaitAsync(cancel);
+            read.Add(Path.GetFileName(path));
+            if (!path.Contains("Counter-Strike 2 ")) return path.Contains("Minecraft") ? new SpeechAnswer { Error = "illisible" } : new SpeechAnswer { Words = [] };
+            static IEnumerable<SpokenWord> Say(string text, double at, AudioRole role) => text.Split(' ').Select((w, i) => new SpokenWord(w, at + i * 0.3, at + i * 0.3 + 0.28, role));
+            return new SpeechAnswer { Words = [.. Say("Attends il y en a un derrière toi.", 1, AudioRole.Microphone), .. Say("Oh mais quel clutch, t'es un monstre !", 4, AudioRole.Microphone), .. Say("On a gagné les gars !", 5.5, AudioRole.Chat)] };
+        }
+
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public Task Les_paroles_se_cherchent_et_deviennent_des_sous_titres() => Stage.Run(async () =>
+    {
+        var studio = Stage.NewStudio();
+        var services = (PortableServices)studio.Services;
+        var read = new List<string>();
+        var gate = new TaskCompletionSource();
+        services.Speech = () => new FixedSpeech(read, () => gate.Task);
+        services.GameRunning = true;
+        var window = Stage.Open(studio);
+        var library = (LibraryPage)window.Page!;
+        int clips = ClipFile.Scan(Stage.Clips).Count;
+
+        // Un jeu tourne : rien ne démarre. Une partie lancée pendant l'écoute l'arrête aussitôt.
+        await Stage.Until(() => studio.Speech.State == SpeechState.Waiting);
+        services.GameRunning = false;
+        await Stage.Until(() => studio.Speech.State == SpeechState.Working);
+        await Stage.Settle(200);
+        services.GameRunning = true;
+        await Stage.Until(() => studio.Speech.State == SpeechState.Waiting);
+        Assert.Empty(read);
+        Assert.Equal(clips, studio.Speech.Pending);
+        services.GameRunning = false;
+        gate.SetResult();
+        await Stage.Until(() => studio.Speech.State == SpeechState.Idle);
+        Assert.Equal(clips, read.Count);
+
+        library.SearchFor("quel clutch");
+        await Stage.Settle(600);
+        await Stage.Picture(window, "paroles-recherche");
+        Assert.Contains(Stage.All<TextBlock>(window), t => t.Text == "0:04");
+        library.Open(ClipFile.Scan(Stage.Clips).First(f => f.Game == "Counter-Strike 2"));
+        await Stage.Until(() => window.Page is EditorPage);
+        var page = (EditorPage)window.Page!;
+        await Stage.Until(() => Stage.All<Image>(page).First().Source is not null);
+        Assert.InRange(page.Player.Position, 3.5, 3.8);
+
+        Assert.True(page.Project.CanCopy);
+        Stage.Click(page, "Tous");
+        Assert.True(page.Project.HasSubtitles);
+        page.SeekTo(5.75);
+        await Stage.Settle(1500);
+        await Stage.Picture(window, "sous-titres");
+        Stage.Click(page, "Toi");
+        Assert.All(page.Project.Parts[0].Words, w => Assert.Equal(AudioRole.Microphone, w.Role));
+        Stage.Click(page, "Corriger le texte");
+        await Stage.Picture(window, "paroles-correction");
+        Stage.All<TextBox>(window).First(t => t.Text == "Oh mais quel clutch, t'es un monstre !").Text = "Oh mais quel ace, t'es un monstre !";
+        Stage.Click(window, "Enregistrer");
+        Assert.Contains(page.Project.Parts[0].Words, w => w.Text == "ace,");
+        Stage.Click(page, "Aucun");
+        Assert.True(page.Project.CanCopy);
+
+        window.ShowSettings("Paroles");
+        await Stage.Settle(600);
+        await Stage.Picture(window, "reglages-paroles");
+        window.Close();
+        studio.Speech.Transcripts.Clear();
+
+        // Sans le modèle, rien n'est promis : un bouton pour l'installer.
+        var bare = Stage.Open(Stage.NewStudio());
+        bare.ShowSettings("Paroles");
+        await Stage.Settle(600);
+        await Stage.Picture(bare, "reglages-paroles-absent");
+        Assert.Contains(Stage.All<TextBlock>(bare), t => t.Text == "Télécharger");
+        bare.Close();
     });
 
     /// <summary>Lit toujours la même adresse au même endroit, et une notification pendant quelques images.</summary>

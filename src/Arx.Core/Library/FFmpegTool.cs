@@ -30,12 +30,12 @@ public sealed class FFmpegTool(string folder)
 {
     public string Folder { get; } = folder;
 
-    public ProcessStartInfo Command(string tool, IEnumerable<string> arguments)
+    public ProcessStartInfo Command(string tool, IEnumerable<string> arguments, string? folder = null)
     {
         var start = new ProcessStartInfo(Path.Combine(Folder, tool + (OperatingSystem.IsWindows() ? ".exe" : "")))
         {
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
-            UseShellExecute = false, CreateNoWindow = true,
+            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder ?? "",
         };
         if (!OperatingSystem.IsWindows()) start.Environment["LD_LIBRARY_PATH"] = Path.Combine(Folder, "..", "lib");
         foreach (string argument in arguments) start.ArgumentList.Add(argument);
@@ -44,9 +44,9 @@ public sealed class FFmpegTool(string folder)
 
     public static string Number(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
 
-    public async Task<string> RunAsync(string tool, IEnumerable<string> arguments, Action<string>? onLine = null, CancellationToken cancel = default)
+    public async Task<string> RunAsync(string tool, IEnumerable<string> arguments, Action<string>? onLine = null, CancellationToken cancel = default, string? folder = null)
     {
-        using var process = Process.Start(Command(tool, arguments)) ?? throw new InvalidOperationException($"{tool} n'a pas démarré.");
+        using var process = Process.Start(Command(tool, arguments, folder)) ?? throw new InvalidOperationException($"{tool} n'a pas démarré.");
         try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         process.StandardInput.Close();

@@ -1,8 +1,8 @@
-# Tests à faire sur un vrai PC · version 0.4.0
+# Tests à faire sur un vrai PC · version 0.5.0
 
 La CI vérifie ce qui peut l'être sur une machine sans carte graphique ni carte son. Le reste demande un vrai PC de jeu : c'est cette liste.
 
-- **Partie A, 45 minutes** : à faire sur n'importe quel PC, par exemple celui d'un ami.
+- **Partie A, 50 minutes** : à faire sur n'importe quel PC, par exemple celui d'un ami.
 - **Partie B** : à faire sur ton PC, quand tu y seras.
 
 Si un test échoue, note son numéro et continue.
@@ -20,6 +20,7 @@ Si un test échoue, note son numéro et continue.
 | Découpe, volumes, ralenti, texte, 9:16, fusion, taille cible | L'export par la carte graphique, sa vitesse |
 | Voix : phrases de synthèse, en français et en anglais | **Voix : une vraie personne, un vrai micro, du bruit** |
 | Bouclier : textes dessinés par le test, lus par Windows | **Bouclier : un vrai jeu, sa police, son décor** |
+| Paroles : deux voix de synthèse, retrouvées au bon instant | **Paroles : de vraies voix, des cris, de l'argot** |
 | | Le son de l'aperçu, le collage dans Discord |
 | RAM de l'agent sous 150 Mo, sans pilote graphique | La même RAM avec un pilote graphique |
 
@@ -31,7 +32,7 @@ Si un test échoue, note son numéro et continue.
 
 ---
 
-# Partie A · 45 minutes, sur n'importe quel PC
+# Partie A · 50 minutes, sur n'importe quel PC
 
 ## 1. Installer
 
@@ -118,13 +119,24 @@ Mets ton pseudo dans **Réglages › Partage › Pseudos à repérer**. Ferme le
 - [ ] Avec un jeu lancé : la recherche refuse de démarrer et dit pourquoi
 - [ ] Note les zones inutiles et les oublis : ______
 
+## 10. Retrouver un clip par la parole
+
+Dans **Réglages › Paroles**, clique sur **Télécharger** (488 Mo). Ferme le jeu et garde la fenêtre ouverte.
+
+- [ ] Le téléchargement va au bout. Coupe le Wi-Fi au milieu, puis relance : il reprend
+- [ ] « clips à écouter » apparaît à côté du nombre de fichiers, puis disparaît
+- [ ] Cherche une phrase que tu te souviens avoir dite : le clip sort, et s'ouvre au bon moment
+- [ ] Sur 10 phrases dites en jeu, ______ sont bien écrites (**Corriger le texte** les montre toutes)
+- [ ] **Sous-titres › Tous** : les mots s'allument en même temps que les voix, dans l'aperçu et dans l'export
+- [ ] Lance un jeu pendant l'écoute : `ArxTexte` disparaît du Gestionnaire des tâches en quelques secondes
+
 Exporte les journaux maintenant, avant de quitter le PC de ton ami.
 
 ---
 
 # Partie B · sur ton PC
 
-## 10. Anti-cheat
+## 11. Anti-cheat
 
 Commence par le jeu ou le compte auquel tu tiens le moins.
 
@@ -132,7 +144,7 @@ Commence par le jeu ou le compte auquel tu tiens le moins.
 - [ ] F8 y fonctionne, l'image du clip n'est pas noire et le son du jeu est là
 - [ ] Même chose avec Easy Anti-Cheat ou BattlEye, si tu en as un
 
-## 11. Impact sur les FPS
+## 12. Impact sur les FPS
 
 Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
@@ -143,27 +155,27 @@ Prends une scène répétable. Utilise le compteur de l'overlay AMD (Alt+R).
 
 - [ ] Aucune saccade nouvelle quand tu appuies sur F8
 
-## 12. Affichage
+## 13. Affichage
 
 - [ ] **Plein écran exclusif** : F8 fait un clip avec la bonne image
 - [ ] **Alt+Tab** pendant une partie : au retour, le clip suivant fonctionne
 - [ ] Jeu en **fenêtre** : ni la barre de titre ni le bureau dans le clip
 - [ ] Écran en **HDR** : couleurs ni délavées ni brûlées
 
-## 13. Son, cas particuliers
+## 14. Son, cas particuliers
 
 - [ ] Branche ou débranche le casque en pleine partie : le clip suivant a du son
 - [ ] Lance Discord **après** le jeu : sa piste se remplit en quelques secondes
 - [ ] **Appuyer pour parler** : ta voix n'est là que touche enfoncée, début du mot compris
 - [ ] **Réduction de bruit** : le souffle baisse, ta voix reste naturelle
 
-## 14. Bibliothèque
+## 15. Bibliothèque
 
 - [ ] Passe la souris sur une vignette : le clip défile
 - [ ] Favori, titre et tags sont encore là après avoir fermé la fenêtre
 - [ ] Supprimer envoie bien le fichier à la corbeille
 
-## 15. Longue durée
+## 16. Longue durée
 
 - [ ] Session de 2 h ou plus : F8 marche encore, son toujours calé, RAM stable
 - [ ] Mise en veille avec le jeu ouvert, réveil, 1 minute de jeu, F8 : clip correct

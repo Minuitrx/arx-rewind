@@ -71,7 +71,11 @@ internal sealed class MainWindow : Window
         KeyDown += OnKeyDown;
         Opened += (_, _) => FitScreen();
         Activated += (_, _) => _studio.Settings.Reload();
-        Closed += (_, _) => (_page.Content as IDisposable)?.Dispose();
+        Closed += (_, _) =>
+        {
+            (_page.Content as IDisposable)?.Dispose();
+            _studio.Speech.Dispose();
+        };
         // Qui a déjà des clips connaît l'application : l'accueil ne s'impose qu'aux nouveaux.
         if (_studio.Current.Welcomed || ClipFile.Scan(_studio.ClipsFolder).Count > 0) ShowLibrary();
         else ShowWelcome();
@@ -123,12 +127,20 @@ internal sealed class MainWindow : Window
 
     public void ShowSettings() => Navigate(new SettingsPage(this), 1);
 
-    public async void OpenEditor(ClipFile file)
+    public void ShowSettings(string section)
+    {
+        var page = new SettingsPage(this);
+        Navigate(page, 1);
+        page.GoTo(section);
+    }
+
+    /// <param name="at">Instant à montrer, en secondes dans le clip.</param>
+    public async void OpenEditor(ClipFile file, double at = 0)
     {
         try
         {
             var media = await _studio.Tool.ProbeAsync(file.Path);
-            Navigate(new EditorPage(this, file, media), -1);
+            Navigate(new EditorPage(this, file, media, at), -1);
         }
         catch (Exception e)
         {

@@ -52,6 +52,14 @@ Les clips sont dans **Vidéos › ARX REWIND**, un dossier par jeu.
 
 **Exporter** garde le montage dans ta bibliothèque. Une simple coupe ne perd aucune qualité. Un texte, un ralenti ou un format 9:16 demande un ré-encodage.
 
+### Retrouver un clip par ce que tu as dit
+
+Dans **Réglages › Paroles**, télécharge la reconnaissance des paroles (488 Mo, une seule fois). Ensuite, tape « quel clutch » dans la recherche : le clip s'ouvre au bon moment.
+
+Dans l'éditeur, **Sous-titres** affiche les paroles dans la vidéo, mot à mot. Une erreur ? **Corriger le texte**.
+
+Tes clips sont écoutés sur ton PC, quand la fenêtre est ouverte, et jamais pendant une partie.
+
 ### Cacher tes infos privées
 
 Dans l'éditeur, section **Infos privées** : **Chercher dans l'image**. ARX REWIND repère les e-mails, les adresses IP, les notifications Discord de Windows et les pseudos de ta liste (**Réglages › Partage**). Tu choisis **Flouter** ou **Laisser** pour chaque zone. **Tracer une zone** cache tout le reste.

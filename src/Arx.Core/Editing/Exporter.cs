@@ -160,7 +160,7 @@ public sealed class Exporter(FFmpegTool tool)
                     if (progress is null || !line.StartsWith("out_time_us=", StringComparison.Ordinal)) return;
                     if (long.TryParse(line.AsSpan(12), NumberStyles.Integer, CultureInfo.InvariantCulture, out long done))
                         progress.Report(Math.Clamp(done / 1e6 / project.Seconds, 0, 0.99));
-                }, cancel);
+                }, cancel, graph.Folder);
                 s_workingEncoder = encoder;
                 return encoder;
             }

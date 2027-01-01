@@ -2,6 +2,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Arx.Core.Config;
+using Arx.Core.Library;
+using Arx.Core.Replay;
+using Arx.Core.Speech;
 using Arx.Core.Util;
 using Arx.Windows.Diagnostics;
 using Arx.Media;
@@ -33,6 +36,7 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         MonitorPass();
         VoicePass();
         InterfacePass();
+        SpeechPass();
         Console.WriteLine();
         Console.WriteLine(_failures.Count == 0 ? "SCÉNARIO RÉUSSI" : $"{_failures.Count} ÉCHEC(S) :\n  - " + string.Join("\n  - ", _failures));
         return _failures.Count == 0 ? 0 : 1;
@@ -297,6 +301,57 @@ internal sealed unsafe class Scenario(string appFolder, string gameExe, string f
         Check("Aucun ffmpeg oublié", Process.GetProcessesByName("ffmpeg").Length == 0);
         CopyLogs();
         Check("Aucune erreur dans le journal de l'interface", !ReadLog().Contains(" ERREUR "));
+    }
+
+    /// <summary>Le vrai modèle, téléchargé comme le fait l'application, puis un clip transcrit par l'interface installée.</summary>
+    private void SpeechPass()
+    {
+        Console.WriteLine();
+        Console.WriteLine("Quatrième passe : la recherche par la parole");
+        var model = new SpeechModel(AppPaths.SpeechModel, SpeechModelSource.Parakeet);
+        var clock = Stopwatch.StartNew();
+        using (var client = new HttpClient()) model.InstallAsync(client).GetAwaiter().GetResult();
+        Console.WriteLine($"      Modèle téléchargé et installé en {clock.Elapsed.TotalSeconds:0} s");
+        Check("Paroles : modèle téléchargé, vérifié et rangé", model.IsReady);
+
+        const string game = "Jeu d'été";
+        string folder = Path.Combine(_clips, game), clip = Path.Combine(folder, $"{game} 2027-01-01 12-00-00.mp4");
+        Directory.CreateDirectory(folder);
+        string[] roles = ["arx-mix", "arx-game", "arx-microphone", "arx-chat"];
+        Tool("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=12", "-f", "lavfi", "-i", "anoisesrc=color=pink:a=0.2:r=48000:d=12",
+            "-i", Path.Combine(phrases, "parole-toi.wav"), "-i", Path.Combine(phrases, "parole-discord.wav"),
+            "-filter_complex", "[2]aresample=48000,adelay=3000,apad=whole_dur=12,pan=stereo|c0=c0|c1=c0,asplit[mic][a];[3]aresample=48000,adelay=7000,apad=whole_dur=12,pan=stereo|c0=c0|c1=c0,asplit[chat][b];[1]pan=stereo|c0=c0|c1=c0,asplit[game][c];[a][b][c]amix=3:normalize=0[mix]",
+            "-map", "0:v", "-map", "[mix]", "-map", "[game]", "-map", "[mic]", "-map", "[chat]", "-c:v", "libopenh264", "-b:v", "4M", "-g", "60", "-c:a", "aac",
+            .. roles.SelectMany((r, i) => new[] { $"-metadata:s:a:{i}", $"handler_name={r}" }), "-t", "12", clip]);
+
+        string transcripts = AppPaths.Transcripts;
+        double most = 0;
+        Transcript? said = null;
+        clock.Restart();
+        using (var library = Process.Start(new ProcessStartInfo(Path.Combine(appFolder, InterfaceWindow.FileName)) { UseShellExecute = false })!)
+        {
+            var window = WindowOf(library, 20);
+            Check("Paroles : les clips sont écoutés fenêtre ouverte", Until(90, () =>
+            {
+                foreach (var worker in Process.GetProcessesByName("ArxTexte"))
+                    try { using var meter = new ProcessMeter((uint)worker.Id, withGpu: false); most = Math.Max(most, meter.Read().PrivateWorkingSetMb); }
+                    catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                said = new TranscriptStore(transcripts).Get(ClipFile.KeyOf(clip));
+                return said is not null;
+            }));
+            Console.WriteLine($"      Transcrit {clock.Elapsed.TotalSeconds:0.0} s après l'ouverture. ArxTexte : au plus {most:0} Mo de RAM privée");
+            Photograph(window, "paroles");
+            CloseWindow(library, window);
+        }
+        foreach (var words in (said?.Words ?? []).GroupBy(w => w.Role)) Console.WriteLine($"      {words.Key} : {string.Join(" ", words.Select(w => w.Text))}");
+        var found = said is null ? [] : SpeechSearch.Find(said, "quel clutch");
+        Check("Paroles : « quel clutch » est retrouvé", found.Count == 1 && found[0].Role == AudioRole.Microphone);
+        Check($"Paroles : au bon instant ({(found.Count > 0 ? found[0].Start : 0):0.00} s)", found.Count == 1 && found[0].Start is > 3.5 and < 4.3);
+        Check("Paroles : Discord est séparé du micro", said is not null && SpeechSearch.Find(said, "bien joué") is [{ Role: AudioRole.Chat }]);
+        Check("Paroles : ArxTexte ne survit pas à la fenêtre", Until(5, () => Process.GetProcessesByName("ArxTexte").Length == 0));
+        CopyLogs();
+        Check("Aucune erreur dans le journal après les paroles", !ReadLog().Contains(" ERREUR "));
+        model.Remove();
     }
 
     private void CloseWindow(Process process, HWND window)

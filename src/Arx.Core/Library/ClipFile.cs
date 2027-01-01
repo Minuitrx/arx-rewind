@@ -18,7 +18,9 @@ public sealed partial record ClipFile
     public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
 
     /// <summary>Clé des favoris et des tags : reste valable si le dossier des clips est déplacé.</summary>
-    public string Key => System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(Path)) + "/" + System.IO.Path.GetFileName(Path);
+    public string Key => KeyOf(Path);
+
+    public static string KeyOf(string path) => System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(path)) + "/" + System.IO.Path.GetFileName(path);
 
     [GeneratedRegex(@"^(?<game>.+) (?<date>\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})(?<rest>( .*)?)$")]
     private static partial Regex Pattern();

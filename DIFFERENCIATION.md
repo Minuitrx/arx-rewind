@@ -7,7 +7,7 @@ Vérifié le 31 décembre 2026 dans les pages publiques des éditeurs. Une fonct
 | Fonction | Existe déjà ailleurs ? | Ce qu'ARX REWIND apporterait |
 |---|---|---|
 | Multi-POV | **Oui.** Insights fusionne ton enregistrement avec celui de tes équipiers | Sans compte ni serveur, calage par le son du jeu, montage caméra par caméra |
-| Recherche par la parole | Sous-titres : **oui** (Medal, payant). Recherche dans ce qui a été dit : trouvée dans des outils généraux ([Scribe](https://github.com/o7q/Scribe)), **pas dans un clipper de jeux** | Chercher une phrase et arriver à la seconde exacte, hors ligne |
+| Recherche par la parole | Sous-titres : **oui** (Medal, payant). Recherche dans ce qui a été dit : trouvée dans des outils généraux ([Scribe](https://github.com/o7q/Scribe)), **pas dans un clipper de jeux** | Chercher une phrase et arriver à la seconde exacte, hors ligne. **Présent depuis la version 0.5.0** |
 | Best-of auto | **En partie.** Montages chez Outplayed, clips automatiques chez Medal, Outplayed et SteelSeries | Calage sur ta musique, à partir des voix et du son, sans lire les données du jeu |
 | Bouclier de partage | **Non trouvé** dans un clipper. Le [mode Streamer de Discord](https://support.discord.com/hc/en-us/articles/218485407) masque des informations, mais seulement dans Discord et avant la capture | La plus nouvelle des six. **Présent depuis la version 0.4.0** |
 | Télémétrie dans le clip | Compteurs FPS à l'écran chez NVIDIA et AMD (connaissance générale). Graphe lié au clip : pas cherché en détail, **à vérifier avant de coder** | Voir le freeze à l'endroit exact de la vidéo |

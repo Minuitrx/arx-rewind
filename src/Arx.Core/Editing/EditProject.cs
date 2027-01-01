@@ -1,6 +1,7 @@
 using Arx.Core.Library;
 using Arx.Core.Replay;
 using Arx.Core.Shield;
+using Arx.Core.Speech;
 
 namespace Arx.Core.Editing;
 
@@ -23,10 +24,16 @@ public sealed record EditPart
 
     public IReadOnlyList<EditMask> Masks { get; init; } = [];
 
+    /// <summary>Ce qui s'y dit, à afficher en sous-titres. Instants dans le fichier d'origine.</summary>
+    public IReadOnlyList<SpokenWord> Words { get; init; } = [];
+
     public double Seconds => (Out - In) / Speed;
 
     /// <summary>Les zones cachées qui tombent dans la partie gardée.</summary>
     public IEnumerable<EditMask> ActiveMasks => Masks.Where(m => m.Start < Out && m.End > In);
+
+    /// <summary>Les mots dont la plus grande partie est gardée.</summary>
+    public IEnumerable<SpokenWord> ActiveWords => Words.Where(w => (w.Start + w.End) / 2 is var middle && middle >= In && middle < Out);
 }
 
 /// <summary>Image transparente posée sur la vidéo, de la taille de la sortie. Sert aux textes.</summary>
@@ -45,6 +52,11 @@ public sealed record EditProject
     /// <summary>Position du cadre dans l'image, de 0 (gauche) à 1 (droite).</summary>
     public double CropX { get; init; } = 0.5;
     public IReadOnlyList<EditOverlay> Overlays { get; init; } = [];
+
+    /// <summary>Dossier de travail des sous-titres. Il contient leur police, et reçoit le script.</summary>
+    public string? SubtitleFolder { get; init; }
+
+    public bool HasSubtitles => SubtitleFolder is not null && Parts.Any(p => p.ActiveWords.Any());
 
     public double Seconds => Parts.Sum(p => p.Seconds);
 
@@ -73,7 +85,7 @@ public sealed record EditProject
     {
         get
         {
-            if (Parts.Count != 1 || Shape != FrameShape.Original || Overlays.Count > 0 || Parts[0].Speed != 1 || Parts[0].ActiveMasks.Any()) return false;
+            if (Parts.Count != 1 || Shape != FrameShape.Original || Overlays.Count > 0 || HasSubtitles || Parts[0].Speed != 1 || Parts[0].ActiveMasks.Any()) return false;
             return Volumes.All(v => Math.Abs(v.Value - 1) < 0.001 || Parts[0].Media.Audio.All(t => t.Role != v.Key));
         }
     }

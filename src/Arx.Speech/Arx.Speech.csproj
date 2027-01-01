@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Portable : la transcription se teste telle quelle hors de Windows. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ArxTexte</AssemblyName>
+    <RootNamespace>Arx.Speech</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <PublishAot>true</PublishAot>
+    <ApplicationIcon>../../assets/arx-rewind.ico</ApplicationIcon>
+    <Description>ARX REWIND, recherche par la parole</Description>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <EventSourceSupport>false</EventSourceSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Arx.Core/Arx.Core.csproj" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" />
+    <Content Include="silero_vad.onnx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

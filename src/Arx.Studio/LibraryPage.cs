@@ -1,6 +1,7 @@
 using Arx.Core.Clips;
 using Arx.Core.Editing;
 using Arx.Core.Library;
+using Arx.Core.Speech;
 using Arx.Core.Util;
 using Avalonia;
 using Avalonia.Animation;
@@ -35,6 +36,7 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     private List<Row> _rows = [];
     private string _filter = "";
     private int _columns = 4;
+    private readonly Dictionary<string, SpokenMatch> _spoken = [];
 
     public LibraryPage(MainWindow window)
     {
@@ -43,7 +45,7 @@ internal sealed class LibraryPage : DockPanel, IDisposable
         _studio.Library.Load();
         _thumbnails = new Thumbnails(_studio.Tool, Arx.Core.Config.AppPaths.Thumbnails);
         var text = _studio.Text;
-        _search = new TextBox { PlaceholderText = text.Search, Width = 300, FontSize = 13, CornerRadius = new CornerRadius(17), Padding = new Thickness(14, 7), MinHeight = 34, VerticalAlignment = VerticalAlignment.Center };
+        _search = new TextBox { PlaceholderText = _studio.Speech.IsReady ? text.SearchSpoken : text.Search, Width = 300, FontSize = 13, CornerRadius = new CornerRadius(17), Padding = new Thickness(14, 7), MinHeight = 34, VerticalAlignment = VerticalAlignment.Center };
         _search.TextChanged += (_, _) => Build();
 
         var head = new DockPanel { Margin = new Thickness(Side, 18, Side, 14) };
@@ -74,6 +76,8 @@ internal sealed class LibraryPage : DockPanel, IDisposable
             Build();
         };
         _refresh.Tick += (_, _) => { _refresh.Stop(); Reload(); };
+        _studio.Speech.Changed += Summarize;
+        _studio.Speech.Transcribed += OnTranscribed;
         Watch();
         Reload();
     }
@@ -102,9 +106,25 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     public void Reload()
     {
         _files = ClipFile.Scan(_studio.ClipsFolder);
-        _summary.Text = _files.Count == 0 ? "" : _studio.Text.Summary(_files.Count, _studio.Text.Size(_files.Sum(f => f.Bytes)));
+        if (_files.Count > 0) _studio.Speech.Transcripts.Keep(_files.Select(f => f.Key));
+        _studio.Speech.Queue(_files);
+        Summarize();
         BuildFilters();
         Build();
+    }
+
+    private void Summarize()
+    {
+        var text = _studio.Text;
+        string summary = _files.Count == 0 ? "" : text.Summary(_files.Count, text.Size(_files.Sum(f => f.Bytes)));
+        if (_studio.Speech.State == SpeechState.Working && _studio.Speech.Pending > 0) summary += " · " + text.ListeningTo(_studio.Speech.Pending);
+        _summary.Text = summary;
+    }
+
+    /// <summary>Une recherche en cours peut gagner un résultat.</summary>
+    private void OnTranscribed(string key)
+    {
+        if (!string.IsNullOrWhiteSpace(_search.Text)) Build();
     }
 
     private void BuildFilters()
@@ -132,12 +152,16 @@ internal sealed class LibraryPage : DockPanel, IDisposable
         var notes = _studio.Library.Get(file.Key);
         bool kept = _filter.Length == 0 || (_filter == "*" ? notes.Favorite :
             _filter[0] == 'g' ? file.Game == _filter[2..] : notes.Tags.Contains(_filter[2..], StringComparer.CurrentCultureIgnoreCase));
-        return kept && ClipSearch.Matches(file, notes, _search.Text ?? "");
+        if (!kept) return false;
+        string query = _search.Text ?? "";
+        if (!string.IsNullOrWhiteSpace(query) && _studio.Speech.Transcripts.Get(file.Key) is { } said && SpeechSearch.Find(said, query) is [var first, ..]) _spoken[file.Key] = first;
+        return _spoken.ContainsKey(file.Key) || ClipSearch.Matches(file, notes, query);
     }
 
     private void Build()
     {
         var rows = new List<Row>();
+        _spoken.Clear();
         foreach (var day in _files.Where(Passes).GroupBy(f => f.Date.Date))
         {
             bool first = true;
@@ -219,7 +243,7 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     internal void Open(ClipFile file)
     {
         if (file.Kind == CaptureKind.Screenshot) _ = OpenImageAsync(file.Path);
-        else _window.OpenEditor(file);
+        else _window.OpenEditor(file, _spoken.GetValueOrDefault(file.Key)?.Start ?? 0);
     }
 
     private async Task OpenImageAsync(string path)
@@ -250,6 +274,7 @@ internal sealed class LibraryPage : DockPanel, IDisposable
     {
         if (!_studio.Services.Recycle(file.Path)) return;
         _studio.Library.Forget(file.Key);
+        _studio.Speech.Transcripts.Forget(file.Key);
         Reload();
     });
 
@@ -299,6 +324,8 @@ internal sealed class LibraryPage : DockPanel, IDisposable
 
     public void Dispose()
     {
+        _studio.Speech.Changed -= Summarize;
+        _studio.Speech.Transcribed -= OnTranscribed;
         _refresh.Stop();
         _watcher?.Dispose();
         _list.ItemsSource = null;
@@ -373,7 +400,16 @@ internal sealed class LibraryPage : DockPanel, IDisposable
             var labels = new DockPanel();
             DockPanel.SetDock(more, Dock.Right);
             labels.Children.Add(more);
-            labels.Children.Add(Look.Column(2, title, detail));
+            var lines = Look.Column(2, title, detail);
+            if (page._spoken.GetValueOrDefault(file.Key) is { } match)
+            {
+                var when = Look.Text(TimeSpan.FromSeconds(match.Start).ToString(match.Start >= 3600 ? @"h\:mm\:ss" : @"m\:ss"), 12.5, Look.Accent, FontWeight.SemiBold);
+                var quote = Look.Text(text.Quote(match.Quote), 12.5);
+                quote.TextTrimming = TextTrimming.CharacterEllipsis;
+                quote.MaxWidth = CardWidth - 70;
+                lines.Children.Add(Look.Row(7, when, quote));
+            }
+            labels.Children.Add(lines);
             Children.Add(frame);
             Children.Add(labels);
             ContextRequested += (_, e) => { page.MenuFor(file).Open(this); e.Handled = true; };

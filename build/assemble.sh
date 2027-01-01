@@ -15,11 +15,14 @@ cp third_party/ffmpeg-win64/LICENSE.txt artifacts/app/licences/FFmpeg-LGPL.txt
 cp third_party/voix/win64/*.dll artifacts/app/
 mkdir -p artifacts/app/voix
 cp -r third_party/voix/fr third_party/voix/en artifacts/app/voix/
+# La transcription. Son modèle n'est pas ici : il se télécharge depuis les réglages.
+cp artifacts/publication/texte/ArxTexte.exe artifacts/publication/texte/onnxruntime.dll artifacts/publication/texte/sherpa-onnx-c-api.dll artifacts/publication/texte/silero_vad.onnx artifacts/app/
 cp docs/Apache-2.0.txt artifacts/app/licences/
 cp docs/LICENCES-TIERCES.md artifacts/app/licences/
 
 # Une bibliothèque native oubliée par la publication empêcherait l'agent de démarrer.
 interface="av_libglesv2.dll libHarfBuzzSharp.dll libSkiaSharp.dll"
 for dll in $interface; do cp "artifacts/publication/interface/$dll" artifacts/app/; done
-extra="$(find artifacts/publication -name '*.dll' -printf '%f\n' | sort -u | grep -vxF "$(tr ' ' '\n' <<< "$interface")" || true)"
+known="$interface onnxruntime.dll sherpa-onnx-c-api.dll"
+extra="$(find artifacts/publication -name '*.dll' -printf '%f\n' | sort -u | grep -vxF "$(tr ' ' '\n' <<< "$known")" || true)"
 if [ -n "$extra" ]; then echo "DLL inattendues dans la publication : $extra"; exit 1; fi

@@ -1,6 +1,6 @@
 # Feuille de route
 
-Les jalons 1 à 5 et le bouclier de partage ont été enchaînés sans essai sur un vrai PC de jeu : cet essai reste à faire ([TESTS_PC.md](TESTS_PC.md)).
+Les jalons 1 à 5, la recherche par la parole et le bouclier de partage ont été enchaînés sans essai sur un vrai PC de jeu : cet essai reste à faire ([TESTS_PC.md](TESTS_PC.md)).
 
 Légende : ✅ écrit et vérifié en CI · 🖥️ à confirmer sur PC · ⏳ pas commencé
 
@@ -12,9 +12,9 @@ Légende : ✅ écrit et vérifié en CI · 🖥️ à confirmer sur PC · ⏳ p
 | **4. Voix** | Comparatif sherpa-onnx / Windows / Vosk mesuré, « Arx, clip ça », « clip that », phrases personnalisables, commandes avancées (durée libre, marquer, supprimer le dernier) | 🖥️ Mesures et choix dans [docs/VOIX.md](docs/VOIX.md) |
 | **5. Finitions** | Interface complète FR/EN, animations, premier lancement guidé, clavier et lecteurs d'écran | 🖥️ |
 | **6. Multi-POV** | Synchronisation par horodatage puis analyse audio, écran partagé, changement de caméra, échange par fichiers | ⏳ |
-| **7. Recherche par la parole** | Transcription hors ligne après la partie, recherche au mot près, sous-titres animés | ⏳ |
+| **7. Recherche par la parole** | Transcription hors ligne après la partie, recherche au mot près, sous-titres animés | 🖥️ Mesures et choix dans [docs/PAROLES.md](docs/PAROLES.md) |
 | **8. Best-of auto** | Montage proposé en fin de session, calé sur une musique importée, entièrement modifiable | ⏳ |
-| **9. Bouclier de partage** | OCR avant export (e-mails, IP, notifications, pseudos), floutage validé zone par zone | 🖥️ Fait avant les jalons 6 à 8 : c'est la fonction la plus nouvelle |
+| **9. Bouclier de partage** | OCR avant export (e-mails, IP, notifications, pseudos), floutage validé zone par zone | 🖥️ Fait avant le jalon 6 : c'est la fonction la plus nouvelle |
 | **10. Télémétrie** | FPS et frametime via ETW / PresentMon, graphe sur la timeline | ⏳ |
 
 [DIFFERENCIATION.md](DIFFERENCIATION.md) compare ces fonctions avec Medal, Outplayed, SteelSeries Moments, NVIDIA et AMD. Il propose de faire passer le bouclier de partage et la recherche par la parole avant le Multi-POV.

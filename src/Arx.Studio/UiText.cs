@@ -112,6 +112,38 @@ internal sealed class UiText(bool french)
     public string PrivateNames => T("Pseudos à repérer", "Names to look for");
     public string PrivateNamesHint => T("Le tien, ceux de tes amis, ton vrai nom. Séparés par des virgules. Cette liste reste sur ton PC.", "Yours, your friends', your real name. Separated by commas. This list stays on your PC.");
 
+    // Recherche par la parole et sous-titres
+    public string SearchSpoken => T("Chercher un jeu, un titre, une phrase dite", "Search a game, a title, something said");
+    public string Quote(string words) => T($"« {words} »", $"“{words}”");
+    public string SecSpeech => T("Paroles", "Speech");
+    public string SpeechWhat => T("Tape ce que tu as dit, par exemple « quel clutch », et retrouve le moment exact. Sert aussi aux sous-titres.", "Type what you said, such as “what a clutch”, and jump to the exact moment. Also used for subtitles.");
+    public string SpeechAbsent(string size) => T($"Pas encore installé. À télécharger une seule fois : {size}.", $"Not installed yet. Downloaded once: {size}.");
+    public string SpeechInstall => T("Télécharger", "Download");
+    public string SpeechStep(Core.Speech.SpeechModelStep step, int percent) => step switch
+    {
+        Core.Speech.SpeechModelStep.Download => T($"Téléchargement… {percent} %", $"Downloading… {percent}%"),
+        Core.Speech.SpeechModelStep.Check => T("Vérification…", "Checking…"),
+        _ => T($"Installation… {percent} %", $"Installing… {percent}%"),
+    };
+    public string SpeechReady => T("Prêt. Tes clips sont écoutés quand cette fenêtre est ouverte.", "Ready. Your clips are processed while this window is open.");
+    public string SpeechWaiting(int count) => T($"{count} en attente de la fin de ta partie", $"{count} waiting for your game to end");
+    public string SpeechRemove => T("Supprimer", "Remove");
+    public string SpeechRemoveQuestion => T("Supprimer le modèle et toutes les transcriptions ? Tes clips restent.", "Remove the model and every transcript? Your clips stay.");
+    public string SpeechCost => T("Tout se passe sur ton PC : aucun son n'est envoyé. Il faut environ 1 Go de RAM pendant l'analyse, jamais pendant une partie, et 660 Mo sur le disque.", "Everything stays on your PC: no sound is sent. It needs about 1 GB of RAM while working, never during a game, and 660 MB of disk space.");
+    public string NoConnection => T("connexion impossible. Le téléchargement reprendra où il s'est arrêté.", "no connection. The download will resume where it stopped.");
+    public string ListeningTo(int count) => count == 1 ? T("1 clip en cours d'écoute", "processing 1 clip") : T($"{count} clips à écouter", $"{count} clips to process");
+    public string Listening => T("Écoute en cours…", "Processing…");
+    public string Subtitles => T("Sous-titres", "Subtitles");
+    public string SubtitlesNone => T("Aucun", "None");
+    public string SubtitlesShow => T("Afficher", "Show");
+    public string SubtitlesAll => T("Tous", "Everyone");
+    public string Speaker(AudioRole role) => role switch { AudioRole.Microphone => T("Toi", "You"), AudioRole.Chat => "Discord", _ => T("Son du clip", "Clip sound") };
+    public string FixWords => T("Corriger le texte", "Fix the text");
+    public string NothingSaid => T("Personne ne parle dans ce clip.", "Nobody speaks in this clip.");
+    public string SubtitlesNeedModel => T("Il faut d'abord installer la reconnaissance des paroles.", "Speech recognition has to be installed first.");
+    public string OpenSpeechSettings => T("Voir dans les réglages", "Open settings");
+    public string TranscribeNow => T("Écouter ce clip", "Process this clip");
+
     // Accueil
     public string Continue => T("Continuer", "Continue");
     public string WelcomeDone => T("C'est parti", "Let's go");

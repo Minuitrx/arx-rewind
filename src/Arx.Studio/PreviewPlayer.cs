@@ -79,7 +79,7 @@ internal sealed class PreviewPlayer : IDisposable
     }
 
     private Process StartVideo(FilterGraph.Result graph, string[] extra) => Process.Start(_tool.Command("ffmpeg",
-        ["-v", "error", .. graph.Inputs, "-filter_complex", graph.Graph, "-map", "[video]", .. extra, "-pix_fmt", "bgra", "-f", "rawvideo", "pipe:1"]))!;
+        ["-v", "error", .. graph.Inputs, "-filter_complex", graph.Graph, "-map", "[video]", .. extra, "-pix_fmt", "bgra", "-f", "rawvideo", "pipe:1"], graph.Folder))!;
 
     private static void Kill(Process process)
     {

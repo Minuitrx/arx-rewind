@@ -110,6 +110,13 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 - **Filtres LGPL uniquement** : `eq` et d'autres filtres GPL sont absents du build choisi. Le texte est dessiné par l'interface puis superposé : même police et même rendu dans l'aperçu et l'export.
 - **Purge** : jamais un favori, un montage, une capture, un clip de moins d'une heure, ni un fichier qu'ARX REWIND n'a pas créé. Si la liste des favoris est illisible, rien n'est supprimé.
 
+## La recherche par la parole
+
+- **`ArxTexte.exe`, un programme à part** : le modèle occupe près de 1 Go de RAM. L'interface lui envoie un chemin par ligne et reçoit les mots datés. Elle le ferme quand il n'y a plus rien à lire, ou dès qu'un jeu démarre.
+- **Une transcription par clip**, dans `paroles`. Supprimer le clip supprime ses paroles.
+- **Sous-titres** : un script ASS, dessiné par libass dans le même graphe FFmpeg que le reste. L'aperçu et l'export sont donc identiques.
+- Choix du moteur, mesures et limites : [docs/PAROLES.md](docs/PAROLES.md).
+
 ## Le bouclier de partage
 
 - **Lecture du texte** : `Windows.Media.Ocr`, intégré à Windows. Hors ligne, rien à télécharger, rien à ajouter à l'installateur. Il lui faut au moins une langue installée avec sa reconnaissance de texte.

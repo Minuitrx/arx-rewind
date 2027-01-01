@@ -15,6 +15,9 @@ public static class AppPaths
     public static string Marks => Path.Combine(Root, "reperes.json");
     public static string Thumbnails => Path.Combine(Root, "miniatures");
     public static string Work => Path.Combine(Root, "travail");
+    public static string Transcripts => Path.Combine(Root, "paroles");
+    public static string SpeechModel => Path.Combine(Root, "modele-parole");
+    public static string Subtitles => Path.Combine(Root, "sous-titres");
     public static string UpdateState => Path.Combine(Root, "maj.txt");
 
     public static string DefaultClips

@@ -46,7 +46,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
     private bool _exporting;
     private int _load;
 
-    public EditorPage(MainWindow window, ClipFile file, MediaInfo media)
+    public EditorPage(MainWindow window, ClipFile file, MediaInfo media, double at = 0)
     {
         _window = window;
         _studio = window.Studio;
@@ -75,12 +75,16 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
         Children.Add(new Border { Child = new Panel { Children = { _picture, _shieldView } }, Margin = new Thickness(24, 4, 20, 8), Background = Look.Raised, CornerRadius = new CornerRadius(8), ClipToBounds = true });
         Refresh();
         LoadPart();
-        _ = _player.ShowAsync(Project, 0);
+        // Un peu avant la phrase trouvée, pour voir ce qui l'a provoquée.
+        _position = Math.Clamp(at - 1, 0, Math.Max(0, media.Seconds - 0.1));
+        _ = _player.ShowAsync(Project, _position);
+        UpdateLabels();
+        _studio.Speech.Changed += BuildSubtitles;
     }
 
     internal EditProject Project => new()
     {
-        Parts = [.. _parts.Select(WithMasks)], Volumes = new Dictionary<AudioRole, double>(_volumes), Shape = _shape, Fill = _fill, CropX = _cropX,
+        Parts = [.. _parts.Select(WithMasks).Select(WithWords)], Volumes = new Dictionary<AudioRole, double>(_volumes), Shape = _shape, Fill = _fill, CropX = _cropX, SubtitleFolder = _subtitleFolder,
         Overlays = _overlay is null ? [] : [new EditOverlay(_overlay, 0, _parts.Sum(p => p.Seconds) + 1)],
     };
 
@@ -128,7 +132,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
         caption.TextChanged += (_, _) => { _caption = caption.Text ?? ""; RenderCaption(); Changed(); };
         var content = Look.Column(22,
             Section(_text.Speed, _speedHost), Section(_text.Volume, _soundHost), Section(_text.Framing, _framingHost),
-            Section(_text.TextLabel, Look.Column(6, caption, Look.Wrapped(_text.TextWhen))), Section(_text.Shield, _shieldHost));
+            Section(_text.TextLabel, Look.Column(6, caption, Look.Wrapped(_text.TextWhen))), Section(_text.Subtitles, _subtitleHost), Section(_text.Shield, _shieldHost));
         content.Margin = new Thickness(20, 8, 24, 24);
         return new Border { Width = 288, Child = new ScrollViewer { Content = content }, BorderBrush = Look.Line, BorderThickness = new Thickness(1, 0, 0, 0) };
     }
@@ -220,6 +224,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
         }
         _partList.Children.Add(Look.Button("+  " + _text.AddClip, AddClip));
         BuildShield();
+        BuildSubtitles();
     }
 
     private string SpeedName(double speed) => speed switch { 0.25 => "×¼", 0.5 => "×½", 1.5 when _text.IsFrench => "×1,5", _ => "×" + speed.ToString("0.##", CultureInfo.InvariantCulture) };
@@ -491,6 +496,7 @@ internal sealed partial class EditorPage : DockPanel, IDisposable
 
     public void Dispose()
     {
+        _studio.Speech.Changed -= BuildSubtitles;
         _closed.Cancel();
         _export.Cancel();
         _player.Dispose();

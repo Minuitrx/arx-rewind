@@ -15,6 +15,11 @@
 | Modèles vocaux `vosk-model-small-fr-0.22` et `vosk-model-small-en-us-0.15` | Apache 2.0 | https://alphacephei.com/vosk/models |
 | `libstdc++-6.dll`, `libgcc_s_seh-1.dll` (GCC) | GPL 3 avec exception pour les bibliothèques d'exécution, qui permet de les joindre à tout programme | https://gcc.gnu.org/onlinedocs/libstdc++/manual/license.html |
 | `libwinpthread-1.dll` (mingw-w64) | MIT et BSD 3 clauses | https://www.mingw-w64.org |
+| sherpa-onnx 1.12.40 (`sherpa-onnx-c-api.dll`) | Apache 2.0, texte complet dans `Apache-2.0.txt` | https://github.com/k2-fsa/sherpa-onnx |
+| ONNX Runtime (`onnxruntime.dll`) | MIT | https://github.com/microsoft/onnxruntime |
+| Silero VAD (`silero_vad.onnx`) | MIT | https://github.com/snakers4/silero-vad |
+| SharpCompress 1.0.0 | MIT | https://github.com/adamhathcock/sharpcompress |
+| Modèle Parakeet TDT 0.6B v3 de NVIDIA, converti en ONNX 8 bits par le projet sherpa-onnx. Téléchargé à la demande, absent de l'installateur | CC BY 4.0 | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 |
 | Velopack 1.2.161 | MIT | https://github.com/velopack/velopack |
 | .NET 10 et projections du SDK Windows (C#/WinRT) | MIT | https://github.com/dotnet/runtime et https://github.com/microsoft/CsWinRT |
 

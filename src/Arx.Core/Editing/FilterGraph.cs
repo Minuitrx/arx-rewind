@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Arx.Core.Library;
 using Arx.Core.Replay;
@@ -7,7 +8,7 @@ namespace Arx.Core.Editing;
 /// <summary>Traduit un montage en graphe FFmpeg, pour l'aperçu comme pour l'export.</summary>
 public static class FilterGraph
 {
-    public sealed record Result(IReadOnlyList<string> Inputs, string Graph, bool HasVideo, bool HasAudio);
+    public sealed record Result(IReadOnlyList<string> Inputs, string Graph, bool HasVideo, bool HasAudio, string? Folder = null);
 
     /// <param name="width">Largeur de sortie voulue ; l'aperçu travaille en petit.</param>
     /// <param name="from">Début de lecture dans le montage, en secondes.</param>
@@ -43,7 +44,9 @@ public static class FilterGraph
         }
         if (count == 0) throw new ArgumentOutOfRangeException(nameof(from), "Position après la fin du montage.");
 
-        string afterJoin = project.Overlays.Count > 0 && video ? "joined" : "video";
+        bool subtitles = video && project.HasSubtitles;
+        string last = subtitles ? "plain" : "video";
+        string afterJoin = project.Overlays.Count > 0 && video ? "joined" : last;
         graph.Append($"{joined}concat=n={count}:v={(video ? 1 : 0)}:a={(audio ? 1 : 0)}");
         if (video) graph.Append($"[{afterJoin}]");
         if (audio) graph.Append("[audio]");
@@ -54,14 +57,22 @@ public static class FilterGraph
             for (int i = 0; i < project.Overlays.Count; i++)
             {
                 var overlay = project.Overlays[i];
-                string next = i == project.Overlays.Count - 1 ? "video" : $"o{i}";
+                string next = i == project.Overlays.Count - 1 ? last : $"o{i}";
                 inputs.AddRange(["-loop", "1", "-framerate", "2", "-i", overlay.Path]);
                 graph.Append($";[{count + i}:v]scale={width}:{height},format=rgba[t{i}]");
                 graph.Append($";[{current}][t{i}]overlay=shortest=1:enable='between(t,{FFmpegTool.Number(overlay.Start - from)},{FFmpegTool.Number(overlay.End - from)})'[{next}]");
                 current = next;
             }
         }
-        return new Result(inputs, graph.ToString(), video, audio);
+        if (!subtitles) return new Result(inputs, graph.ToString(), video, audio);
+
+        // Un nom court dans le dossier de travail : aucun accent ni deux-points de chemin Windows à protéger.
+        string script = SubtitleScript.Build(project, width, height, from);
+        string name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(script)))[..16].ToLowerInvariant() + ".ass";
+        Directory.CreateDirectory(project.SubtitleFolder!);
+        File.WriteAllText(Path.Combine(project.SubtitleFolder!, name), script);
+        graph.Append($";[plain]ass=filename={name}:fontsdir=.[video]");
+        return new Result(inputs, graph.ToString(), video, audio, project.SubtitleFolder);
     }
 
     private static string VideoChain(EditProject project, EditPart part, int index, int width, int height, double fps)

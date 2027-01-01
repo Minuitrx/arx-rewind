@@ -3,6 +3,7 @@
     <Project Path="src/Arx.Core/Arx.Core.csproj" />
     <Project Path="src/Arx.Media/Arx.Media.csproj" />
     <Project Path="src/Arx.Voice/Arx.Voice.csproj" />
+    <Project Path="src/Arx.Speech/Arx.Speech.csproj" />
     <Project Path="src/Arx.Windows/Arx.Windows.csproj" />
     <Project Path="src/Arx.Agent/Arx.Agent.csproj" />
     <Project Path="src/Arx.Studio/Arx.Studio.csproj" />

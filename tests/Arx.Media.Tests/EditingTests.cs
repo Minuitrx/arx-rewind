@@ -3,6 +3,7 @@ using Arx.Core.Editing;
 using Arx.Core.Library;
 using Arx.Core.Replay;
 using Arx.Core.Shield;
+using Arx.Core.Speech;
 
 namespace Arx.Media.Tests;
 
@@ -121,6 +122,29 @@ public class EditingTests(SampleClip clip) : IClassFixture<SampleClip>
             var project = new EditProject { Parts = [clip.Part(2, 3) with { Masks = masks }], Shape = shape };
             Assert.Equal(1, (await clip.Tool.ProbeAsync((await _exporter.RunAsync(project, Target(), new ExportSettings())).Path)).Seconds, 0.1);
         }
+    }
+
+    [Theory]
+    [InlineData(FrameShape.Original)]
+    [InlineData(FrameShape.Vertical)]
+    public async Task Les_sous_titres_sont_dessines_au_bon_moment(FrameShape shape)
+    {
+        string source = Target();
+        Bench.Run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=0x101010:s=1280x720:r=30:d=6", "-c:v", "libopenh264", "-b:v", "3M", "-g", "30", source);
+        var media = await clip.Tool.ProbeAsync(source);
+        SpokenWord[] words = [new("Quel", 2, 2.4, AudioRole.Microphone), new("clutch\u00A0!", 2.4, 3, AudioRole.Microphone)];
+        // Un dossier accentué, avec une apostrophe : le nom d'une session Windows peut être ainsi.
+        string folder = Path.Combine(clip.Folder, "l'été à deux");
+        Directory.CreateDirectory(folder);
+        string font = Path.Combine(Bench.Root, "tests", "donnees", "Inter-Bold.ttf");
+        File.Copy(font, Path.Combine(folder, "Inter-Bold.ttf"), overwrite: true);
+        var project = new EditProject { Parts = [new EditPart { Path = source, Media = media, In = 0.5, Out = 5.5, Words = words }], Shape = shape, SubtitleFolder = folder };
+        var result = await _exporter.RunAsync(project, Target(), new ExportSettings());
+        int top = (int)(result.Height * 0.6) & ~1, height = (int)(result.Height * 0.38) & ~1;
+        Assert.InRange(Contrast(result.Path, 1, 0, top, result.Width, height), 0, 3);
+        Assert.True(Contrast(result.Path, 2, 0, top, result.Width, height) > 8);
+        Assert.InRange(Contrast(result.Path, 4, 0, top, result.Width, height), 0, 3);
+        Assert.InRange(Contrast(result.Path, 2, 0, 0, result.Width, top / 2), 0, 3);
     }
 
     [Fact]

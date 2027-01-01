@@ -140,6 +140,7 @@ jobs:
           dotnet publish src/Arx.Agent -c Release -o artifacts/publication/agent
           dotnet publish src/Arx.Measure -c Release -o artifacts/publication/mesure
           dotnet publish src/Arx.Voice -c Release -o artifacts/publication/voix
+          dotnet publish src/Arx.Speech -c Release -r win-x64 -o artifacts/publication/texte
           dotnet publish src/Arx.Studio -f net10.0-windows10.0.26100.0 -c Release -o artifacts/publication/interface
           bash build/assemble.sh
           ls -la artifacts/app
@@ -156,7 +157,7 @@ jobs:
           if ($setup.ExitCode -ne 0) { throw "L'installateur a rendu $($setup.ExitCode)" }
           $app = "$env:LOCALAPPDATA\ArxRewindApp\current"
           Get-ChildItem $app | Format-Table Name, Length
-          foreach ($file in 'ArxRewind.exe', 'ArxRewind.App.exe', 'ArxMesure.exe', 'ArxVoix.exe', 'libvosk.dll', 'voix\fr\am\final.mdl', 'voix\en\am\final.mdl', 'avcodec-62.dll', 'ffmpeg.exe', 'libSkiaSharp.dll') { if (-not (Test-Path "$app\$file")) { throw "$file absent" } }
+          foreach ($file in 'ArxRewind.exe', 'ArxRewind.App.exe', 'ArxMesure.exe', 'ArxVoix.exe', 'libvosk.dll', 'ArxTexte.exe', 'onnxruntime.dll', 'sherpa-onnx-c-api.dll', 'silero_vad.onnx', 'voix\fr\am\final.mdl', 'voix\en\am\final.mdl', 'avcodec-62.dll', 'ffmpeg.exe', 'libSkiaSharp.dll') { if (-not (Test-Path "$app\$file")) { throw "$file absent" } }
       - name: Scénario complet avec l'application installée
         shell: pwsh
         run: |

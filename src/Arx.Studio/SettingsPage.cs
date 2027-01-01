@@ -41,7 +41,7 @@ internal sealed class SettingsPage : UserControl, IDisposable
     {
         (string Title, Control Section)[] sections =
         [
-            (_text.SecClips, Clips()), (_text.SecVideo, Video()), (_text.SecSound, Sound()), (_text.SecVoice, Voice()), (_text.SecGames, Games()),
+            (_text.SecClips, Clips()), (_text.SecVideo, Video()), (_text.SecSound, Sound()), (_text.SecVoice, Voice()), (_text.SecSpeech, Speech()), (_text.SecGames, Games()),
             (_text.SecStorage, Storage()), (_text.SecShare, Sharing()), (_text.SecGeneral, General()), (_text.SecHelp, Help()),
         ];
         var page = Look.Column(34, [.. sections.Select(x => x.Section)]);
@@ -65,6 +65,14 @@ internal sealed class SettingsPage : UserControl, IDisposable
         layout.Children.Add(_scroll);
         MarkSection();
         return layout;
+    }
+
+    /// <summary>Affiche directement une section, une fois la page mesurée.</summary>
+    public void GoTo(string title)
+    {
+        var link = _index.FirstOrDefault(x => x.Link.Content as string == title).Link;
+        if (link is null) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>Le sommaire suit la lecture. Tout en bas, c'est la dernière section qui compte.</summary>
@@ -153,6 +161,76 @@ internal sealed class SettingsPage : UserControl, IDisposable
             Row(_text.VoiceLanguage, Look.Choice([(UiLanguage.Auto, _text.Automatic), (UiLanguage.French, "Français"), (UiLanguage.English, "English")], Now.VoiceLanguage, l => { Change(x => x with { VoiceLanguage = l }); ShowCommands(); })),
             Row(_text.VoicePhrases, phrases, _text.VoicePhrasesHint),
             commands);
+    }
+
+    // Recherche par la parole
+
+    private readonly StackPanel _speech = new() { Spacing = 12 };
+
+    private Control Speech()
+    {
+        _studio.Speech.Changed += ShowSpeech;
+        ShowSpeech();
+        return Section(_text.SecSpeech, _speech);
+    }
+
+    private void ShowSpeech()
+    {
+        var service = _studio.Speech;
+        string size = _text.Size(service.DownloadBytes);
+        _speech.Children.Clear();
+        _speech.Children.Add(Look.Wrapped(_text.SpeechWhat, 13, Look.Ink));
+        Control action;
+        string state;
+        switch (service.State)
+        {
+            case SpeechState.Absent:
+                state = _text.SpeechAbsent(size);
+                action = Look.Button(_text.SpeechInstall, InstallSpeech, "raised");
+                break;
+            case SpeechState.Installing:
+                state = _text.SpeechStep(service.Installation.Step, (int)(service.Installation.Done * 100));
+                action = Look.Button(_text.Cancel, service.CancelInstall, "raised");
+                break;
+            default:
+                state = service.State switch
+                {
+                    SpeechState.Waiting => _text.SpeechWaiting(service.Pending),
+                    SpeechState.Working => _text.ListeningTo(service.Pending),
+                    _ => _text.SpeechReady,
+                };
+                action = Look.Button(_text.SpeechRemove, () => _window.Confirm(_text.SpeechRemoveQuestion, _text.Delete, RemoveSpeech));
+                break;
+        }
+        _speech.Children.Add(Row(state, action));
+        if (service.State == SpeechState.Installing)
+            _speech.Children.Add(new ProgressBar { Minimum = 0, Maximum = 1, Value = service.Installation.Done, Height = 3, MinHeight = 3, Foreground = Look.Accent, Background = Look.Line });
+        _speech.Children.Add(Look.Wrapped(_text.SpeechCost));
+    }
+
+    private async void InstallSpeech()
+    {
+        try
+        {
+            if (!await _studio.Speech.InstallAsync()) return;
+            _window.Toast(_text.SpeechReady);
+            _studio.Speech.Queue(ClipFile.Scan(_studio.ClipsFolder));
+        }
+        catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or SharpCompress.Common.SharpCompressException)
+        {
+            Log.Error("parole", "Installation du modèle impossible", e);
+            _window.Toast(_text.Failed(e is HttpRequestException ? _text.NoConnection : e.Message));
+        }
+    }
+
+    private void RemoveSpeech()
+    {
+        try { _studio.Speech.Remove(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("parole", "Suppression du modèle impossible", e);
+            _window.Toast(_text.Failed(e.Message));
+        }
     }
 
     // Jeux
@@ -274,5 +352,9 @@ internal sealed class SettingsPage : UserControl, IDisposable
             Look.Text(_text.Version(_studio.Version), 12, Look.Quiet));
     }
 
-    public void Dispose() => _controls.Dispose();
+    public void Dispose()
+    {
+        _studio.Speech.Changed -= ShowSpeech;
+        _controls.Dispose();
+    }
 }
