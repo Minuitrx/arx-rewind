@@ -1,0 +1,34 @@
+name: Essai PresentMon
+on: push
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: global.json }
+      - shell: bash
+        run: bash build/get-presentmon.sh && dotnet build tests/Arx.FakeGame -c Release -o artifacts/faux-jeu
+      - shell: pwsh
+        run: |
+          $g = Start-Process "$pwd\artifacts\faux-jeu\ArxFauxJeu.exe" '--direct3d' -PassThru
+          Start-Sleep 3
+          $pm = "$pwd\third_party\presentmon\PresentMon.exe"
+          $common = '--stop_existing_session --output_stdout --no_console_stats --terminate_after_timed --timed 6 --session_name Essai'
+          $sets = [ordered]@{
+            'application' = "--process_id $($g.Id) --v1_metrics --qpc_time --no_track_gpu --no_track_input"
+            'sans affichage' = "--process_id $($g.Id) --v1_metrics --qpc_time --no_track_gpu --no_track_input --no_track_display"
+            'tout suivi' = "--process_id $($g.Id) --v1_metrics --qpc_time"
+            'mesures v2' = "--process_id $($g.Id) --v2_metrics --qpc_time --no_track_gpu --no_track_input"
+            'tous les programmes' = "--v1_metrics --qpc_time --no_track_gpu --no_track_input"
+            'tous, sans affichage' = "--v1_metrics --qpc_time --no_track_gpu --no_track_input --no_track_display"
+          }
+          foreach ($k in $sets.Keys) {
+            $p = Start-Process $pm "$common $($sets[$k])" -PassThru -Wait -NoNewWindow -RedirectStandardOutput o.txt -RedirectStandardError e.txt
+            $o = @(Get-Content o.txt); $e = @(Get-Content e.txt)
+            "=== $k : code $($p.ExitCode), $($o.Count) lignes, jeu en vie $(-not $g.HasExited)"
+            $o | Select-Object -First 4; $e | Select-Object -First 4
+          }
+          $g.Kill()
