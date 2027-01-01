@@ -47,7 +47,7 @@ Des phrases ordinaires proches des commandes (« clip ça c'était », « marque
 ## Ce que la voix coûte
 
 - **Éteinte** (réglage de départ) : rien. Le programme `ArxVoix.exe` n'est pas lancé, le micro n'est pas écouté.
-- **Allumée** : `ArxVoix.exe` ne vit que pendant une partie. Mesuré sous Windows en CI, sans vrai micro : 113 Mo de RAM au repos, 118 Mo au plus après une phrase, en plus de l'agent. Windows affiche aussi jusqu'à 641 Mo de mémoire « réservée » (engagée) : la bibliothèque de calcul du moteur réserve des blocs de 128 Mo au chargement et les laisse presque vides. Aucun réglage trouvé ne l'évite.
+- **Allumée** : `ArxVoix.exe` ne vit que pendant une partie. Mesuré sous Windows en CI, sans vrai micro : 113 Mo de RAM au repos, 118 Mo au plus après une phrase, en plus de l'agent. Le moteur réservait en plus jusqu'à 897 Mo sans les occuper, parce qu'il chargeait son modèle avec 8 fils. ARX REWIND le limite à un seul.
 - **Sur le disque** : le moteur et les deux langues ajoutent environ 180 Mo une fois installés. Ils sont dans l'installateur, pour que rien ne dépende d'un téléchargement plus tard.
 - **Buffer** : avec la voix et le buffer sur disque, les cinq dernières minutes sont gardées, pour que « les deux dernières minutes » soit possible.
 

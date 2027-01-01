@@ -17,9 +17,20 @@ public sealed unsafe partial class VoskModel : IDisposable
     public VoskModel(string relativePath)
     {
         vosk_set_log_level(-1);
+        LoadOnOneThread();
         if (!Directory.Exists(relativePath)) throw new DirectoryNotFoundException($"Modèle vocal absent : {relativePath}");
         _model = vosk_model_new(relativePath);
         if (_model == 0) throw new InvalidDataException($"Modèle vocal illisible : {relativePath}");
+    }
+
+    /// <summary>
+    /// Au chargement, le moteur lance 8 fils, et sa bibliothèque de calcul réserve 128 Mo pour chacun de ceux qui
+    /// travaillent en même temps. Un seul suffit : 30 ms de plus, et quelques centaines de Mo réservés en moins.
+    /// </summary>
+    private static void LoadOnOneThread()
+    {
+        if (NativeLibrary.TryLoad(Library, typeof(VoskModel).Assembly, null, out nint library) && NativeLibrary.TryGetExport(library, "_ZN5kaldi13g_num_threadsE", out nint threads)) *(int*)threads = 1;
+        else Log.Warn("voix", "Nombre de fils du moteur non réglable : plus de mémoire sera réservée.");
     }
 
     internal nint Handle => _model;
