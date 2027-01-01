@@ -162,6 +162,7 @@ Ce test demande le mot de passe ou l'accord d'un administrateur du PC. Il ajoute
 3. Joue quelques minutes, puis F8. Ouvre le clip.
 
 - [ ] Le graphe est là, sous la timeline
+- [ ] Un jeu Vulkan ou OpenGL (Minecraft Java par exemple) a aussi son graphe, après 1 minute de jeu. Jeu essayé : ______
 - [ ] La moyenne ressemble au compteur du jeu : ______ contre ______
 - [ ] Un freeze ressenti en jeu apparaît en orange au bon endroit
 - [ ] FPS du jeu sans la mesure : ______, avec : ______

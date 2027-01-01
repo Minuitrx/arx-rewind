@@ -13,23 +13,26 @@ namespace Arx.Agent;
 internal sealed class FrameProcess(FrameStore store, string folder) : IDisposable
 {
     private const int MaxFailures = 3;
+    private static readonly long SilentFor = Clock.Seconds(20);
     private static readonly long KeepFor = Clock.Seconds(600);
     private readonly Lock _gate = new();
     private readonly List<Run> _runs = [];
     private readonly List<Task> _pending = [];
     private Run? _run;
-    private uint _failedFor;
+    private uint _failedFor, _silentFor;
     private int _failures, _number;
     private volatile bool _closing;
     private bool _warned;
 
     /// <summary>Une partie mesurée : son programme, sa session de traçage et ses images.</summary>
-    private sealed class Run(Process process, string session, FrameLog log, uint game)
+    private sealed class Run(Process process, string session, FrameLog log, uint game, bool light)
     {
         public Process Process { get; } = process;
         public string Session { get; } = session;
         public FrameLog Log { get; } = log;
         public uint Game { get; } = game;
+        public bool Light { get; } = light;
+        public long StartedAt { get; } = Clock.Now;
         public Task Reading { get; set; } = Task.CompletedTask;
         public long StoppedAt { get; set; } = long.MaxValue;
     }
@@ -44,7 +47,14 @@ internal sealed class FrameProcess(FrameStore store, string folder) : IDisposabl
             _warned = true;
             wanted = false;
         }
-        if (_run is { } current && (!wanted || game != 0 && game != current.Game || current.Process.HasExited))
+        // Le suivi léger ne voit que Direct3D. Un jeu Vulkan ou OpenGL y reste muet : il lui faut le suivi complet.
+        bool silent = _run is { Light: true, Log.Count: 0 } mute && Clock.Now - mute.StartedAt > SilentFor;
+        if (silent)
+        {
+            _silentFor = _run!.Game;
+            Log.Info("fluidité", "Aucune image Direct3D : passage au suivi complet, pour Vulkan et OpenGL.");
+        }
+        if (_run is { } current && (!wanted || silent || game != 0 && game != current.Game || current.Process.HasExited))
         {
             if (wanted && game == current.Game && current.Process.HasExited)
             {
@@ -60,15 +70,17 @@ internal sealed class FrameProcess(FrameStore store, string folder) : IDisposabl
         {
             // Deux noms en alternance : l'arrêt d'une mesure ne peut pas couper la suivante.
             string session = $"ArxRewind-{_number % 2}";
+            bool light = _silentFor != game;
+            string[] tracking = light ? ["--no_track_display"] : [];
             var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "PresentMon.exe"),
                 ["--process_id", game.ToString(), "--session_name", session, "--stop_existing_session", "--terminate_on_proc_exit",
-                    "--output_stdout", "--v1_metrics", "--qpc_time", "--no_track_gpu", "--no_track_input", "--no_console_stats"])
+                    "--output_stdout", "--v1_metrics", "--qpc_time", "--no_track_gpu", "--no_track_input", "--no_console_stats", .. tracking])
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             var log = new FrameLog(Path.Combine(folder, $"{_number++}.bin"));
             Process process;
             try { process = Process.Start(start)!; }
             catch { log.Dispose(); throw; }
-            var run = new Run(process, session, log, game);
+            var run = new Run(process, session, log, game, light);
             run.Reading = Task.Factory.StartNew(() => Read(run), TaskCreationOptions.LongRunning);
             process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log.Info("presentmon", e.Data.Trim()); };
             process.BeginErrorReadLine();

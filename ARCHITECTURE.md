@@ -128,6 +128,7 @@ Aucun éditeur d'anti-cheat ne publie de liste blanche pour ce genre d'outil. Ce
 
 - **PresentMon**, l'outil ouvert d'Intel (MIT), tourne à côté du jeu pendant la partie. Il écoute les événements que Windows publie à chaque image (ETW). Aucun code n'entre dans le jeu.
 - **Droits** : Windows réserve ces événements aux administrateurs et au groupe « Utilisateurs du journal de performances ». L'application reste sans droits. Elle demande une fois à ajouter la personne au groupe, et sait l'en retirer. Le droit compte à la prochaine ouverture de session.
+- **Suivi léger d'abord** : seuls les événements de Direct3D sont écoutés. Si un jeu reste muet 20 secondes, sans doute en Vulkan ou OpenGL, l'agent passe au suivi complet. Ce second mode demande une vraie carte graphique : il n'a pas pu être essayé en CI.
 - **Mémoire** : les images s'écrivent sur le disque au fil de l'eau, 16 octets chacune. L'agent n'accumule rien.
 - **Calage** : chaque image porte l'heure de l'horloge du PC, la même que celle des clips.
 - **Freeze** : une image d'au moins 50 ms, et trois fois plus longue que d'habitude. Un jeu bloqué à 30 images par seconde n'en compte donc pas à chaque image.
