@@ -84,6 +84,34 @@ internal sealed class UiText(bool french)
     public string MoveLeft => T("Avancer", "Move earlier");
     public string ChooseClip => T("Choisir un clip à ajouter", "Choose a clip to add");
 
+    // Bouclier de partage
+    public string Shield => T("Infos privées", "Private info");
+    public string FindSecrets => T("Chercher dans l'image", "Search the picture");
+    public string DrawZone => T("Tracer une zone", "Draw an area");
+    public string DrawHint => T("Trace un rectangle sur l'image, à la souris.", "Draw a rectangle on the picture with the mouse.");
+    public string DrawNeedsOriginal => T("Choisis d'abord le cadrage Original, puis trace la zone.", "Pick the Original framing first, then draw the area.");
+    public string ShieldNote => T("Trouve les e-mails, les adresses IP, les notifications Discord de Windows et tes pseudos (Réglages › Partage). Il peut en manquer : regarde le clip avant de l'envoyer.", "Finds emails, IP addresses, Discord notifications from Windows and your names (Settings › Sharing). It can miss some: watch the clip before you send it.");
+    public string SecretName(Core.Shield.SecretKind kind) => kind switch
+    {
+        Core.Shield.SecretKind.Email => "E-mail",
+        Core.Shield.SecretKind.IpAddress => T("Adresse IP", "IP address"),
+        Core.Shield.SecretKind.Name => T("Pseudo", "Name"),
+        Core.Shield.SecretKind.Notification => "Notification",
+        _ => T("Zone tracée", "Drawn area"),
+    };
+    public string WholeClip => T("Pendant tout le clip", "For the whole clip");
+    public string BlurZone => T("Flouter", "Blur");
+    public string LeaveZone => T("Laisser", "Leave");
+    public string BlurAll => T("Tout flouter", "Blur all");
+    public string LeaveAll => T("Tout laisser", "Leave all");
+    public string Scanning(int percent) => T($"Lecture de l'image… {percent} %", $"Reading the picture… {percent}%");
+    public string SecretsFound(int count) => count == 0 ? T("Rien trouvé. Regarde quand même le clip avant de l'envoyer.", "Nothing found. Still watch the clip before you send it.") : count == 1 ? T("Une zone à vérifier", "One area to check") : T($"{count} zones à vérifier", $"{count} areas to check");
+    public string OpenZones(int count) => count == 1 ? T("Une zone trouvée attend ta réponse. Faut-il la flouter ?", "One area still needs your answer. Blur it?") : T($"{count} zones trouvées attendent ta réponse. Faut-il les flouter ?", $"{count} areas still need your answer. Blur them?");
+    public string GameFirst => T("Un jeu tourne. Cette analyse attend la fin de ta partie, pour ne pas le ralentir.", "A game is running. This search waits until you are done, so it does not slow it down.");
+    public string NoTextReader => T("Windows n'a aucune reconnaissance de texte installée. Ajoute une langue dans Paramètres › Heure et langue.", "Windows has no text recognition installed. Add a language in Settings › Time & language.");
+    public string PrivateNames => T("Pseudos à repérer", "Names to look for");
+    public string PrivateNamesHint => T("Le tien, ceux de tes amis, ton vrai nom. Séparés par des virgules. Cette liste reste sur ton PC.", "Yours, your friends', your real name. Separated by commas. This list stays on your PC.");
+
     // Accueil
     public string Continue => T("Continuer", "Continue");
     public string WelcomeDone => T("C'est parti", "Let's go");

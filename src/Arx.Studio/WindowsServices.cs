@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using Arx.Core.Config;
+using Arx.Core.Shield;
 using Arx.Core.Util;
 using Arx.Windows;
 using Arx.Windows.Audio;
+using Arx.Windows.Ocr;
 using Arx.Windows.Shell;
 
 namespace Arx.Studio;
@@ -18,6 +20,8 @@ internal sealed class WindowsServices : ISystemServices
     public bool Motion => WindowsIntegration.AnimationsEnabled;
     public bool ExportLogs() => AgentWindow.Send(AgentCommand.ExportLogs);
     public bool OpenMeasure() => AgentWindow.Send(AgentCommand.Measure);
+    public bool GameRunning => AgentWindow.IsPlaying();
+    public ITextReader? OpenTextReader() => SystemTextReader.TryOpen();
 
     public async Task<string[]?> UnknownVoiceWordsAsync(string[] words)
     {

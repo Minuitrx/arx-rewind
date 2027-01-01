@@ -89,6 +89,9 @@ public sealed record Settings
     /// <summary>Taille visée par le partage, en Mo. 10 : limite de Discord sans abonnement.</summary>
     public int ShareTargetMb { get; init; } = 10;
 
+    /// <summary>Pseudos et noms que le bouclier de partage doit chercher dans l'image.</summary>
+    public string[] PrivateNames { get; init; } = [];
+
     public bool Sound { get; init; } = true;
     public bool Overlay { get; init; } = true;
 
@@ -124,6 +127,7 @@ public sealed record Settings
             PushToTalkKey = Hotkey.TryParse(PushToTalkKey, out _) ? PushToTalkKey : null,
             ShareTargetMb = Math.Clamp(ShareTargetMb, 2, 500),
             StorageLimitGb = Math.Clamp(StorageLimitGb, 0, 100_000),
+            PrivateNames = [.. (PrivateNames ?? []).Where(n => n is not null).Select(n => n.Trim()).Where(n => n.Length is >= 3 and <= 40).Distinct(StringComparer.OrdinalIgnoreCase).Take(30)],
             VoiceLanguage = Enum.IsDefined(VoiceLanguage) ? VoiceLanguage : defaults.VoiceLanguage,
             VoicePhrases = [.. Voice.VoicePhrases.Normalize((VoicePhrases ?? []).Where(p => p is not null)).Take(10)],
             ClipsFolder = string.IsNullOrWhiteSpace(ClipsFolder) ? null : ClipsFolder.Trim(),

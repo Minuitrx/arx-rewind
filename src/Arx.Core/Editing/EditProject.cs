@@ -1,10 +1,14 @@
 using Arx.Core.Library;
 using Arx.Core.Replay;
+using Arx.Core.Shield;
 
 namespace Arx.Core.Editing;
 
 public enum FrameShape { Original, Vertical, Square }
 public enum FrameFill { Crop, Blur }
+
+/// <summary>Zone rendue illisible. Position dans l'image d'origine, instants dans le fichier d'origine.</summary>
+public sealed record EditMask(Box Box, double Start, double End);
 
 /// <summary>Un morceau de clip gardé dans le montage.</summary>
 public sealed record EditPart
@@ -17,7 +21,12 @@ public sealed record EditPart
     /// <summary>1 : vitesse normale. 0,5 : ralenti deux fois.</summary>
     public double Speed { get; init; } = 1;
 
+    public IReadOnlyList<EditMask> Masks { get; init; } = [];
+
     public double Seconds => (Out - In) / Speed;
+
+    /// <summary>Les zones cachées qui tombent dans la partie gardée.</summary>
+    public IEnumerable<EditMask> ActiveMasks => Masks.Where(m => m.Start < Out && m.End > In);
 }
 
 /// <summary>Image transparente posée sur la vidéo, de la taille de la sortie. Sert aux textes.</summary>
@@ -64,7 +73,7 @@ public sealed record EditProject
     {
         get
         {
-            if (Parts.Count != 1 || Shape != FrameShape.Original || Overlays.Count > 0 || Parts[0].Speed != 1) return false;
+            if (Parts.Count != 1 || Shape != FrameShape.Original || Overlays.Count > 0 || Parts[0].Speed != 1 || Parts[0].ActiveMasks.Any()) return false;
             return Volumes.All(v => Math.Abs(v.Value - 1) < 0.001 || Parts[0].Media.Audio.All(t => t.Role != v.Key));
         }
     }

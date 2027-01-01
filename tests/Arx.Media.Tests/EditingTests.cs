@@ -2,6 +2,7 @@ using Arx.Core.Config;
 using Arx.Core.Editing;
 using Arx.Core.Library;
 using Arx.Core.Replay;
+using Arx.Core.Shield;
 
 namespace Arx.Media.Tests;
 
@@ -77,6 +78,49 @@ public class EditingTests(SampleClip clip) : IClassFixture<SampleClip>
         Assert.Equal(10, clip.Media.Seconds, 0.05);
         Assert.Equal([AudioRole.Mix, AudioRole.Game, AudioRole.Microphone, AudioRole.Chat], clip.Media.Audio.Select(a => a.Role));
         Assert.Equal(new DateTime(2026, 12, 31, 20, 15, 30, 250, DateTimeKind.Utc), clip.Media.StartUtc);
+    }
+
+    /// <summary>Contraste d'un rectangle de l'image à un instant donné : presque nul, il n'y a plus rien à lire.</summary>
+    private double Contrast(string file, double time, int x, int y, int w, int h)
+    {
+        string raw = Target() + ".gray";
+        Bench.Run("ffmpeg", "-v", "error", "-y", "-ss", FFmpegTool.Number(time), "-i", file, "-frames:v", "1", "-vf", $"crop={w}:{h}:{x}:{y}", "-pix_fmt", "gray", "-f", "rawvideo", raw);
+        byte[] pixels = File.ReadAllBytes(raw);
+        Assert.Equal(w * h, pixels.Length);
+        double mean = pixels.Average(p => (double)p);
+        return Math.Sqrt(pixels.Average(p => (p - mean) * (p - mean)));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Une_zone_cachee_est_illisible_au_bon_moment_et_nulle_part_ailleurs(double speed)
+    {
+        // Des traits fins comme ceux d'une lettre.
+        string source = Target();
+        Bench.Run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=gray:s=640x360:r=30:d=8,geq=lum='if(lt(mod(X,8),4),30,220)':cb=128:cr=128", "-c:v", "libopenh264", "-b:v", "8M", "-g", "30", source);
+        var media = await clip.Tool.ProbeAsync(source);
+        var part = new EditPart { Path = source, Media = media, In = 1, Out = 7, Speed = speed, Masks = [new EditMask(new Box(0.25, 0.4, 0.25, 0.1), 3, 5)] };
+        var result = await _exporter.RunAsync(new EditProject { Parts = [part] }, Target(), new ExportSettings());
+        Assert.False(result.Copied);
+        double At(double inSource) => (inSource - 1) / speed;
+        Assert.InRange(Contrast(result.Path, At(4), 160, 144, 160, 36), 0, 6);
+        Assert.InRange(Contrast(result.Path, At(3.2), 160, 144, 160, 36), 0, 6);
+        Assert.True(Contrast(result.Path, At(2.6), 160, 144, 160, 36) > 60);
+        Assert.True(Contrast(result.Path, At(5.4), 160, 144, 160, 36) > 60);
+        Assert.True(Contrast(result.Path, At(4), 340, 144, 160, 36) > 60);
+        Assert.True(Contrast(result.Path, At(4), 160, 190, 160, 36) > 60);
+    }
+
+    [Fact]
+    public async Task Plusieurs_zones_jusqu_aux_bords_s_exportent_dans_chaque_cadrage()
+    {
+        EditMask[] masks = [new(new Box(0.9, 0.95, 0.1, 0.05), 0, 10), new(new Box(0, 0, 0.001, 0.001), 0, 10), new(new Box(0, 0, 1, 1), 2.5, 2.8)];
+        foreach (var shape in Enum.GetValues<FrameShape>())
+        {
+            var project = new EditProject { Parts = [clip.Part(2, 3) with { Masks = masks }], Shape = shape };
+            Assert.Equal(1, (await clip.Tool.ProbeAsync((await _exporter.RunAsync(project, Target(), new ExportSettings())).Path)).Seconds, 0.1);
+        }
     }
 
     [Fact]

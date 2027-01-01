@@ -19,6 +19,8 @@ public sealed unsafe class AgentWindow : MessageWindow
     private const nuint ResumeAutomatic = 0x12;
     private static readonly uint TaskbarCreated = Register("TaskbarCreated");
     private static readonly uint CommandMessage = Register("ArxRewindCommand");
+    private const uint AbortIfHung = 2;
+    private static readonly uint PlayingMessage = Register("ArxRewindPlaying");
     private static readonly uint VoiceMessage = Register("ArxRewindVoice");
     private static readonly uint VoiceStatusMessage = Register("ArxRewindVoiceStatus");
 
@@ -36,11 +38,15 @@ public sealed unsafe class AgentWindow : MessageWindow
         // Un agent lancé en administrateur doit encore entendre une commande envoyée sans droits élevés.
         Win32.ChangeWindowMessageFilterEx(Handle, CommandMessage, 1, null);
         Win32.ChangeWindowMessageFilterEx(Handle, VoiceMessage, 1, null);
+        Win32.ChangeWindowMessageFilterEx(Handle, PlayingMessage, 1, null);
         Win32.ChangeWindowMessageFilterEx(Handle, VoiceStatusMessage, 1, null);
         Win32.ChangeWindowMessageFilterEx(Handle, TaskbarCreated, 1, null);
     }
 
     public Func<PopupMenu>? BuildMenu { get; set; }
+
+    /// <summary>Un jeu est-il en cours ? L'interface le demande avant une analyse lourde.</summary>
+    public Func<bool>? Playing { get; set; }
     public event Action<AgentCommand>? CommandReceived;
 
     /// <summary>Commande vocale, et l'instant où la phrase a commencé.</summary>
@@ -58,6 +64,15 @@ public sealed unsafe class AgentWindow : MessageWindow
     public static bool SendVoice(VoiceCommand command, long startTicks) => Send(VoiceMessage, command.Pack(), (nint)startTicks);
 
     public static bool SendVoice(VoiceStatus status) => Send(VoiceStatusMessage, (nuint)status, 0);
+
+    /// <summary>Vrai si l'agent voit un jeu en cours. Faux s'il ne répond pas.</summary>
+    public static bool IsPlaying()
+    {
+        HWND window;
+        fixed (char* name = ClassName) window = Win32.FindWindowW(name, null);
+        nuint answer = 0;
+        return window != HWND.NULL && Win32.SendMessageTimeoutW(window, PlayingMessage, 0, 0, AbortIfHung, 1000, &answer) != 0 && answer == 1;
+    }
 
     private static bool Send(uint message, nuint wParam, nint lParam)
     {
@@ -107,6 +122,7 @@ public sealed unsafe class AgentWindow : MessageWindow
             CommandReceived?.Invoke((AgentCommand)wParam);
             return 0;
         }
+        if (message == PlayingMessage) return Playing?.Invoke() == true ? 1 : 0;
         if (message == VoiceMessage)
         {
             if (VoiceCommand.Unpack(wParam) is { } heard) VoiceReceived?.Invoke(heard, lParam);

@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Numéro unique : la CI publie une Release quand il change sur main. -->
-    <Version>0.3.0</Version>
+    <Version>0.5.0</Version>
     <Product>ARX REWIND</Product>
     <Company>ARX REWIND</Company>
     <Copyright>ARX REWIND</Copyright>

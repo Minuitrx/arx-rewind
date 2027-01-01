@@ -1,5 +1,6 @@
 using Arx.Core.Config;
 using Arx.Core.Library;
+using Arx.Core.Shield;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -213,6 +214,73 @@ public class ScreenTests
         Assert.False(page.Project.CanCopy);
         Assert.Single(page.Project.Overlays);
         Assert.Equal((608, 1080).Item1 * 1.0 / 1080, page.Project.OutputSize.Width * 1.0 / page.Project.OutputSize.Height, 2);
+        window.Close();
+    });
+
+    /// <summary>Lit toujours la même adresse au même endroit, et une notification pendant quelques images.</summary>
+    private sealed class FixedReader : ITextReader
+    {
+        private int _count;
+
+        public Task<IReadOnlyList<TextLine>> ReadAsync(byte[] bgra, int width, int height)
+        {
+            _count++;
+            List<TextLine> lines = [new([new TextWord("adam.test@example.com", new Box(0.1, 0.2, 0.22, 0.03))])];
+            if (_count is > 3 and < 8) lines.Add(new([new TextWord("Discord", new Box(0.8, 0.8, 0.05, 0.02))]));
+            return Task.FromResult<IReadOnlyList<TextLine>>(lines);
+        }
+
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public Task Le_bouclier_propose_et_attend_une_reponse_avant_l_export() => Stage.Run(async () =>
+    {
+        var studio = Stage.NewStudio();
+        var services = (PortableServices)studio.Services;
+        var window = Stage.Open(studio);
+        window.OpenEditor(ClipFile.Scan(Stage.Clips).First(f => f.Game == "Counter-Strike 2"));
+        await Stage.Until(() => window.Page is EditorPage);
+        var page = (EditorPage)window.Page!;
+        await Stage.Until(() => Stage.All<Image>(page).First().Source is not null);
+
+        // Ni pendant une partie, ni sans lecture de texte.
+        services.Reader = new FixedReader();
+        services.GameRunning = true;
+        Stage.Click(page, "Chercher dans l'image");
+        await Stage.Settle();
+        Assert.Empty(page.Zones);
+        services.GameRunning = false;
+        Stage.Click(page, "Chercher dans l'image");
+        await Stage.Until(() => page.Zones.Count == 2);
+        await Stage.Settle(1000);
+        await Stage.Picture(window, "bouclier");
+        Assert.All(page.Zones, z => Assert.Null(z.Blur));
+        Assert.True(page.Project.CanCopy);
+
+        // L'export s'arrête tant que rien n'est tranché.
+        Stage.Click(page, "Exporter");
+        await Stage.Picture(window, "bouclier-question");
+        Stage.Click(window, "Annuler");
+        string folder = Path.Combine(Stage.Clips, "Counter-Strike 2");
+        Assert.Empty(Directory.EnumerateFiles(folder, "*(montage)*.mp4"));
+        Stage.Click(page, "Tout flouter");
+        Assert.All(page.Zones, z => Assert.True(z.Blur));
+        Assert.Equal(2, page.Project.Parts[0].Masks.Count);
+        Assert.False(page.Project.CanCopy);
+        await Stage.Settle(1000);
+        await Stage.Picture(window, "bouclier-floute");
+
+        // Une nouvelle recherche garde les réponses déjà données.
+        services.Reader = new FixedReader();
+        var before = page.Zones[0];
+        Stage.Click(page, "Chercher dans l'image");
+        await Stage.Until(() => page.Zones.Count == 2 && page.Zones[0] != before);
+        Assert.All(page.Zones, z => Assert.True(z.Blur));
+
+        // Chaque zone reste modifiable une par une.
+        Stage.Click(page, "Laisser");
+        Assert.Single(page.Project.Parts[0].Masks);
         window.Close();
     });
 

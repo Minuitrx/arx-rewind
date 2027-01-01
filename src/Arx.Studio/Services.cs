@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Arx.Core.Config;
 using Arx.Core.Library;
+using Arx.Core.Shield;
 
 namespace Arx.Studio;
 
@@ -38,6 +39,12 @@ internal interface ISystemServices
     bool ExportLogs();
     bool OpenMeasure();
 
+    /// <summary>Un jeu tourne : toute analyse lourde doit attendre.</summary>
+    bool GameRunning { get; }
+
+    /// <summary>Lecture du texte dans une image. Nul si Windows ne sait pas le faire.</summary>
+    ITextReader? OpenTextReader();
+
     /// <summary>Mots que le moteur vocal ne connaît pas. Nul si la vérification est impossible.</summary>
     Task<string[]?> UnknownVoiceWordsAsync(string[] words);
 }
@@ -56,6 +63,9 @@ internal sealed class PortableServices(bool french = true) : ISystemServices
     public bool Motion => true;
     public bool ExportLogs() => false;
     public bool OpenMeasure() => false;
+    public bool GameRunning { get; set; }
+    public ITextReader? Reader { get; set; }
+    public ITextReader? OpenTextReader() => Reader;
     public Task<string[]?> UnknownVoiceWordsAsync(string[] words) => Task.FromResult<string[]?>([.. words.Where(w => w.Contains("xyz"))]);
 }
 

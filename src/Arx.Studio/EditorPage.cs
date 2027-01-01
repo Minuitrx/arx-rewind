@@ -17,7 +17,7 @@ using Avalonia.Threading;
 namespace Arx.Studio;
 
 /// <summary>Regarder, couper, assembler, habiller et partager un clip. L'aperçu montre le résultat exact.</summary>
-internal sealed class EditorPage : DockPanel, IDisposable
+internal sealed partial class EditorPage : DockPanel, IDisposable
 {
     private readonly MainWindow _window;
     private readonly Studio _studio;
@@ -63,6 +63,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
         _player.Failed += errors => Log.Warn("aperçu", errors.Trim());
         _timeline.Seek += source => SeekTo(StartOf(_selected) + (source - _parts[_selected].In) / _parts[_selected].Speed);
         _timeline.Trimmed += Trim;
+        _shieldView.Drawn += AddZone;
 
         Children.Add(Header());
         var side = SidePanel();
@@ -71,7 +72,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
         var bottom = Bottom();
         SetDock(bottom, Dock.Bottom);
         Children.Add(bottom);
-        Children.Add(new Border { Child = _picture, Margin = new Thickness(24, 4, 20, 8), Background = Look.Raised, CornerRadius = new CornerRadius(8), ClipToBounds = true });
+        Children.Add(new Border { Child = new Panel { Children = { _picture, _shieldView } }, Margin = new Thickness(24, 4, 20, 8), Background = Look.Raised, CornerRadius = new CornerRadius(8), ClipToBounds = true });
         Refresh();
         LoadPart();
         _ = _player.ShowAsync(Project, 0);
@@ -79,7 +80,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
 
     internal EditProject Project => new()
     {
-        Parts = [.. _parts], Volumes = new Dictionary<AudioRole, double>(_volumes), Shape = _shape, Fill = _fill, CropX = _cropX,
+        Parts = [.. _parts.Select(WithMasks)], Volumes = new Dictionary<AudioRole, double>(_volumes), Shape = _shape, Fill = _fill, CropX = _cropX,
         Overlays = _overlay is null ? [] : [new EditOverlay(_overlay, 0, _parts.Sum(p => p.Seconds) + 1)],
     };
 
@@ -127,7 +128,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
         caption.TextChanged += (_, _) => { _caption = caption.Text ?? ""; RenderCaption(); Changed(); };
         var content = Look.Column(22,
             Section(_text.Speed, _speedHost), Section(_text.Volume, _soundHost), Section(_text.Framing, _framingHost),
-            Section(_text.TextLabel, Look.Column(6, caption, Look.Wrapped(_text.TextWhen))));
+            Section(_text.TextLabel, Look.Column(6, caption, Look.Wrapped(_text.TextWhen))), Section(_text.Shield, _shieldHost));
         content.Margin = new Thickness(20, 8, 24, 24);
         return new Border { Width = 288, Child = new ScrollViewer { Content = content }, BorderBrush = Look.Line, BorderThickness = new Thickness(1, 0, 0, 0) };
     }
@@ -218,6 +219,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
             _partList.Children.Add(Look.Button(_text.RemovePart, RemovePart));
         }
         _partList.Children.Add(Look.Button("+  " + _text.AddClip, AddClip));
+        BuildShield();
     }
 
     private string SpeedName(double speed) => speed switch { 0.25 => "×¼", 0.5 => "×½", 1.5 when _text.IsFrench => "×1,5", _ => "×" + speed.ToString("0.##", CultureInfo.InvariantCulture) };
@@ -237,6 +239,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
         _mode.Text = Project.CanCopy ? _text.Lossless : _text.Reencoded;
         _timeline.Show(_parts[_selected]);
         _timeline.SetHead(SourcePosition);
+        ShowZones();
     }
 
     private void Changed(bool picture = true)
@@ -418,8 +421,6 @@ internal sealed class EditorPage : DockPanel, IDisposable
         bool playing = _player.Tick();
         _position = _player.Position;
         FollowPart();
-        double source = SourcePosition;
-        _timeline.SetHead(source);
         UpdateLabels();
         if (playing) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnScreenRefresh);
     }
@@ -449,7 +450,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
 
     private async void Share()
     {
-        if (_exporting) return;
+        if (_exporting || _scanning || AskAboutZones(Share)) return;
         _exporting = true;
         _player.Stop();
         UpdateLabels();
@@ -459,7 +460,7 @@ internal sealed class EditorPage : DockPanel, IDisposable
 
     private async void Export()
     {
-        if (_exporting) return;
+        if (_exporting || _scanning || AskAboutZones(Export)) return;
         _exporting = true;
         _player.Stop();
         UpdateLabels();

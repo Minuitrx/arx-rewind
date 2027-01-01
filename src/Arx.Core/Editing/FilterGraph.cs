@@ -68,21 +68,46 @@ public static class FilterGraph
     {
         string timing = $"setpts=(PTS-STARTPTS)/{FFmpegTool.Number(part.Speed)},fps={FFmpegTool.Number(fps)}";
         string end = $"setsar=1,format=yuv420p[v{index}]";
+        string masks = MaskChain(part, index, out string source);
         if (project.Shape == FrameShape.Original)
-            return $"[{index}:v:0]{timing},scale={width}:{height}:force_original_aspect_ratio=decrease:flags=bicubic,pad={width}:{height}:-1:-1,{end}";
+            return $"{masks}{source}{timing},scale={width}:{height}:force_original_aspect_ratio=decrease:flags=bicubic,pad={width}:{height}:-1:-1,{end}";
 
         if (project.Fill == FrameFill.Crop)
         {
             string ratio = FFmpegTool.Number((double)width / height), x = FFmpegTool.Number(Math.Clamp(project.CropX, 0, 1));
-            return $"[{index}:v:0]{timing},crop='min(iw,ih*{ratio})':'min(ih,iw/{ratio})':'(iw-ow)*{x}':'(ih-oh)/2',scale={width}:{height}:flags=bicubic,{end}";
+            return $"{masks}{source}{timing},crop='min(iw,ih*{ratio})':'min(ih,iw/{ratio})':'(iw-ow)*{x}':'(ih-oh)/2',scale={width}:{height}:flags=bicubic,{end}";
         }
 
         // Le fond flou est calculé en tout petit : même résultat, bien moins de travail.
         int smallWidth = Math.Max(2, width / 8 & ~1), smallHeight = Math.Max(2, height / 8 & ~1);
-        return $"[{index}:v:0]{timing},split[b{index}][f{index}];" +
+        return $"{masks}{source}{timing},split[b{index}][f{index}];" +
                $"[b{index}]scale={smallWidth}:{smallHeight}:force_original_aspect_ratio=increase,crop={smallWidth}:{smallHeight},gblur=sigma=5,scale={width}:{height}:flags=bilinear,format=yuv420p,lutyuv=y='16+(val-16)*0.65'[c{index}];" +
                $"[f{index}]scale={width}:{height}:force_original_aspect_ratio=decrease:flags=bicubic[g{index}];" +
                $"[c{index}][g{index}]overlay=(W-w)/2:(H-h)/2,{end}";
+    }
+
+    /// <summary>
+    /// Chaque zone est réduite à deux rangées de quelques points, puis ré-étirée. Un point couvre plusieurs
+    /// lettres : contrairement à un flou léger, il ne reste pas de quoi retrouver le texte.
+    /// </summary>
+    private static string MaskChain(EditPart part, int index, out string source)
+    {
+        source = $"[{index}:v:0]";
+        var graph = new StringBuilder();
+        int count = 0;
+        foreach (var mask in part.ActiveMasks)
+        {
+            int Even(double value, int limit) => Math.Clamp((int)Math.Round(value / 2) * 2, 0, limit);
+            int frameWidth = part.Media.Width & ~1, frameHeight = part.Media.Height & ~1;
+            int x = Even(Math.Floor(mask.Box.X * frameWidth), frameWidth - 8), y = Even(Math.Floor(mask.Box.Y * frameHeight), frameHeight - 8);
+            int w = Math.Max(8, Even(mask.Box.Width * frameWidth + 1, frameWidth - x)), h = Math.Max(8, Even(mask.Box.Height * frameHeight + 1, frameHeight - y));
+            int columns = Math.Clamp((int)Math.Round(w / (1.5 * h)), 2, 16);
+            string name = $"{index}m{count++}";
+            graph.Append($"{source}split[p{name}][q{name}];[q{name}]crop={w}:{h}:{x}:{y},scale={columns}:2:flags=area,scale={w}:{h}:flags=bicubic[r{name}];");
+            graph.Append($"[p{name}][r{name}]overlay={x}:{y}:enable='between(t,{FFmpegTool.Number(mask.Start - part.In)},{FFmpegTool.Number(mask.End - part.In)})'[s{name}];");
+            source = $"[s{name}]";
+        }
+        return graph.ToString();
     }
 
     private static string AudioChain(EditProject project, EditPart part, int index)

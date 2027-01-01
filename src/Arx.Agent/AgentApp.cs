@@ -123,6 +123,7 @@ internal sealed class AgentApp : IDisposable
         _settings.Changed += OnSettingsChanged;
         _window.CommandReceived += OnCommand;
         _window.VoiceReceived += OnVoice;
+        _window.Playing = () => _capture.Status.State != CaptureState.Idle && _capture.CurrentGameExe is not null;
         _window.VoiceStatusReceived += OnVoiceStatus;
         _window.TrayClicked += OpenInterface;
         _window.Tick += OnTick;
